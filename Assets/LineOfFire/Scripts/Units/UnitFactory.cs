@@ -195,32 +195,34 @@ namespace LineOfFire.Units
             GameObject body = Primitive(PrimitiveType.Cube, "Body", root.transform);
             if (def.isTruck)
             {
-                body.transform.localScale = new Vector3(2.4f, 2.6f, 5.5f);
-                body.transform.localPosition = new Vector3(0f, 1.3f, -0.6f);
+                // Габариты как у Урал-4320 с тентом: 7,4 x 2,5 x 2,9 м.
+                body.transform.localScale = new Vector3(2.5f, 2.9f, 5.6f);
+                body.transform.localPosition = new Vector3(0f, 1.45f, -0.8f);
                 Paint(body, new Color(0.45f, 0.43f, 0.35f));
 
                 // Кабина в цвете игрока.
                 GameObject cab = Primitive(PrimitiveType.Cube, "Cab", root.transform);
-                cab.transform.localScale = new Vector3(2.4f, 2f, 1.6f);
-                cab.transform.localPosition = new Vector3(0f, 1f, 2.9f);
+                cab.transform.localScale = new Vector3(2.5f, 2.6f, 1.7f);
+                cab.transform.localPosition = new Vector3(0f, 1.3f, 2.85f);
                 Paint(cab, color);
             }
             else if (def.ewRadius > 0f)
             {
                 // Станция РЭБ: кузов-фургон, мачта с антеннами и полупрозрачный круг зоны подавления.
-                body.transform.localScale = new Vector3(2.4f, 2.8f, 6f);
-                body.transform.localPosition = new Vector3(0f, 1.4f, 0f);
+                // Габариты как у станции РЭБ на шасси КамАЗ: 8,5 x 2,5 x 3,4 м, мачта ещё 3,6 м.
+                body.transform.localScale = new Vector3(2.5f, 3.4f, 8.5f);
+                body.transform.localPosition = new Vector3(0f, 1.7f, 0f);
                 Paint(body, color);
 
                 GameObject mast = Primitive(PrimitiveType.Cylinder, "Mast", root.transform);
                 mast.transform.localScale = new Vector3(0.15f, 1.8f, 0.15f);
-                mast.transform.localPosition = new Vector3(0f, 4.6f, -1.5f);
+                mast.transform.localPosition = new Vector3(0f, 5.2f, -2.5f);
                 Paint(mast, new Color(0.2f, 0.2f, 0.2f));
                 for (int i = 0; i < 3; i++)
                 {
                     GameObject bar = Primitive(PrimitiveType.Cube, "Antenna", root.transform);
                     bar.transform.localScale = new Vector3(1.6f - i * 0.4f, 0.08f, 0.08f);
-                    bar.transform.localPosition = new Vector3(0f, 5.2f + i * 0.6f, -1.5f);
+                    bar.transform.localPosition = new Vector3(0f, 5.8f + i * 0.6f, -2.5f);
                     Paint(bar, new Color(0.2f, 0.2f, 0.2f));
                 }
 
@@ -258,11 +260,14 @@ namespace LineOfFire.Units
             return body.transform;
         }
 
-        /// <summary>Дрон: корпус в цвете игрока и четыре винта на лучах. FPV — меньше и с зарядом снизу.</summary>
+        /// <summary>
+        /// Дрон: корпус в цвете игрока и четыре винта на лучах. FPV — меньше и с зарядом снизу.
+        /// Размах по винтам ≈ 1,82 x size: разведчик 0,8 м (квадрокоптер класса Matrice), FPV 0,35 м (7 дюймов).
+        /// </summary>
         static Transform BuildDroneVisual(GameObject root, UnitDefinition def, Color color)
         {
             bool fpv = def.weapon.kamikaze;
-            float size = fpv ? 0.8f : 1.2f;
+            float size = fpv ? 0.19f : 0.44f;
             GameObject body = Primitive(PrimitiveType.Cube, "Body", root.transform);
             body.transform.localScale = new Vector3(size * 0.5f, size * 0.25f, size * 0.7f);
             body.transform.localPosition = Vector3.zero;
@@ -274,13 +279,13 @@ namespace LineOfFire.Units
                 Vector3 dir = Quaternion.Euler(0f, angle, 0f) * Vector3.forward;
                 GameObject arm = Primitive(PrimitiveType.Cube, "Arm", root.transform);
                 arm.transform.localRotation = Quaternion.Euler(0f, angle, 0f);
-                arm.transform.localScale = new Vector3(0.08f, 0.06f, size * 0.9f);
+                arm.transform.localScale = new Vector3(size * 0.07f, size * 0.05f, size * 0.9f);
                 arm.transform.localPosition = dir * size * 0.45f;
                 Paint(arm, new Color(0.15f, 0.15f, 0.15f));
 
                 GameObject rotor = Primitive(PrimitiveType.Cylinder, "Rotor", root.transform);
                 rotor.transform.localScale = new Vector3(size * 0.55f, 0.01f, size * 0.55f);
-                rotor.transform.localPosition = dir * size * 0.9f + Vector3.up * 0.08f;
+                rotor.transform.localPosition = dir * size * 0.9f + Vector3.up * size * 0.07f;
                 Paint(rotor, new Color(0.35f, 0.35f, 0.35f));
             }
 
@@ -288,15 +293,16 @@ namespace LineOfFire.Units
             {
                 GameObject charge = Primitive(PrimitiveType.Cylinder, "Charge", root.transform);
                 charge.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                charge.transform.localScale = new Vector3(0.18f, 0.35f, 0.18f);
-                charge.transform.localPosition = new Vector3(0f, -0.15f, 0.2f);
+                // Выстрел от РПГ: диаметр 9 см, длина 40 см.
+                charge.transform.localScale = new Vector3(0.09f, 0.2f, 0.09f);
+                charge.transform.localPosition = new Vector3(0f, -0.06f, 0.05f);
                 Paint(charge, new Color(0.3f, 0.35f, 0.2f));
             }
             else
             {
                 GameObject cam = Primitive(PrimitiveType.Sphere, "Camera", root.transform);
-                cam.transform.localScale = Vector3.one * 0.25f;
-                cam.transform.localPosition = new Vector3(0f, -0.18f, 0.25f);
+                cam.transform.localScale = Vector3.one * 0.1f;
+                cam.transform.localPosition = new Vector3(0f, -0.07f, 0.1f);
                 Paint(cam, new Color(0.1f, 0.1f, 0.12f));
             }
             return body.transform;

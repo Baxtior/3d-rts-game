@@ -5,10 +5,11 @@ namespace LineOfFire.Units
 {
     /// <summary>
     /// Модели зданий вместо коробок (лицензии — license.txt рядом с моделями и README):
-    /// штаб — "Futuristic Building" by 3DHaupt (CC-BY-NC-4.0),
+    /// штаб — здание Military_Outpost из "GAME READY MILITARY BASE ASSET PACK" by Oxygen3D (CC-BY-4.0),
     /// казарма — "Military Style Building (with animations)" by TampaJoey (CC-BY-4.0).
-    /// Здание вписывается в площадь постройки (footprint) с сохранением пропорций, длинной
-    /// стороной поперёк, стоит на земле, центр в нуле. Оттенок цвета игрока лёгкий.
+    /// Здание ставится длинной стороной поперёк, на землю, центром в ноль. Модель в метрах (realSize)
+    /// остаётся в своём реальном размере, остальные вписываются в площадь постройки (footprint)
+    /// с сохранением пропорций. Оттенок цвета игрока лёгкий.
     /// Нет модели — возвращается null и фабрика рисует коробку.
     /// </summary>
     public static class BuildingModels
@@ -19,12 +20,14 @@ namespace LineOfFire.Units
         struct Spec
         {
             public string path;
-            public bool removeBasePlate; // у модели штаба под зданием белая площадка
+            public bool removeBasePlate; // убрать площадку под зданием
+            public string node;          // взять из набора только этот объект
+            public bool realSize;        // модель в метрах: не растягивать под footprint
         }
 
         static readonly Dictionary<string, Spec> Specs = new Dictionary<string, Spec>
         {
-            { "hq", new Spec { path = "Models/HQ/scene", removeBasePlate = true } },
+            { "hq", new Spec { path = "Models/MilitaryBase/scene", node = "Military_Outpost_1", realSize = true } },
             { "barracks", new Spec { path = "Models/Barracks/scene", removeBasePlate = false } },
         };
 
@@ -32,6 +35,8 @@ namespace LineOfFire.Units
         {
             public GameObject root;
             public Vector3 size;
+            public float realScale; // масштаб, возвращающий модель к её размеру в метрах
+            public bool realSize;
         }
 
         static readonly Dictionary<string, Template> templates = new Dictionary<string, Template>();
@@ -46,7 +51,7 @@ namespace LineOfFire.Units
             GameObject model = Object.Instantiate(t.root);
             model.name = key + "Model";
             // Растягиваем одинаково по всем осям, чтобы поместиться в площадь.
-            float scale = Mathf.Min(footprint.x / t.size.x, footprint.z / t.size.z);
+            float scale = t.realSize ? t.realScale : Mathf.Min(footprint.x / t.size.x, footprint.z / t.size.z);
             model.transform.localScale = Vector3.one * scale;
             model.SetActive(true);
             TankModels.Tint(model, Color.Lerp(Color.white, teamColor * TeamTintBoost, TeamTint));
@@ -71,6 +76,12 @@ namespace LineOfFire.Units
             // Анимации дверей и т. п. в игре не нужны.
             foreach (var anim in model.GetComponentsInChildren<Animation>(true)) Object.Destroy(anim);
             foreach (var anim in model.GetComponentsInChildren<Animator>(true)) Object.Destroy(anim);
+            if (spec.node != null && !KeepOnly(model, spec.node))
+            {
+                Debug.LogWarning($"[Line of Fire] В модели {spec.path} нет объекта {spec.node}. Будет коробка.");
+                Object.Destroy(model);
+                return null;
+            }
             if (spec.removeBasePlate) RemoveBasePlate(model);
 
             Bounds b = Bounds(model);
@@ -94,9 +105,25 @@ namespace LineOfFire.Units
             else holder.hideFlags = HideFlags.HideAndDontSave;
             root.transform.SetParent(holder.transform, false);
 
-            var t = new Template { root = root, size = b.size * s };
+            var t = new Template { root = root, size = b.size * s, realScale = 1f / s, realSize = spec.realSize };
             templates[key] = t;
             return t;
+        }
+
+        /// <summary>Оставляет из набора только объект <paramref name="node"/>, остальные выключает и удаляет.</summary>
+        static bool KeepOnly(GameObject model, string node)
+        {
+            Transform keep = null;
+            foreach (var t in model.GetComponentsInChildren<Transform>(true))
+                if (t.name == node) { keep = t; break; }
+            if (keep == null) return false;
+            foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r.transform.IsChildOf(keep)) continue;
+                r.gameObject.SetActive(false);
+                Object.Destroy(r.gameObject);
+            }
+            return true;
         }
 
         /// <summary>Убирает самый большой плоский меш, если он заметно шире здания (площадка под моделью).</summary>

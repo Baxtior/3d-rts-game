@@ -259,7 +259,7 @@ namespace LineOfFire.Units
             speed = 8f,
             massKg = 13200f, enginePowerKw = 176f, turnRadius = 11f,
             radius = 1.5f,
-            height = 2.6f,
+            height = 2.9f,
             weapon = NoWeapon
         };
 
@@ -331,7 +331,7 @@ namespace LineOfFire.Units
             speed = 7f,
             massKg = 15000f, enginePowerKw = 176f, turnRadius = 12f,
             radius = 1.6f,
-            height = 2.8f,
+            height = 3.4f,
             ewRadius = 60f,
             weapon = NoWeapon
         };
@@ -348,7 +348,7 @@ namespace LineOfFire.Units
             sightRange = 45f,
             eyeHeight = 5f,
             buildTime = 60f,
-            footprint = new Vector3(14f, 6f, 12f),
+            footprint = new Vector3(10f, 8f, 6f), // командный пункт Military_Outpost в реальном размере
             produces = new[] { "truck", "recon_drone" },
             builds = new[] { "barracks", "factory" },
             weapon = NoWeapon

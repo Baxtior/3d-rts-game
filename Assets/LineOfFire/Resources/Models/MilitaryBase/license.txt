@@ -1,0 +1,11 @@
+Model Information:
+* title:	GAME READY MILITARY BASE ASSET PACK
+* source:	https://sketchfab.com/3d-models/game-ready-military-base-asset-pack-47c0a32b43bf42abbb743458fbd95114
+* author:	Oxygen3D (https://sketchfab.com/oxygen3d)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "GAME READY MILITARY BASE ASSET PACK" (https://sketchfab.com/3d-models/game-ready-military-base-asset-pack-47c0a32b43bf42abbb743458fbd95114) by Oxygen3D (https://sketchfab.com/oxygen3d) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
