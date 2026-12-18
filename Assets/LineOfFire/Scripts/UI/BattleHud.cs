@@ -23,21 +23,24 @@ namespace LineOfFire.UI
         }
 
         float smoothedDelta = 1f / 60f;
+        int stylesVersion = -1;
 
         void Update()
         {
             smoothedDelta = Mathf.Lerp(smoothedDelta, Time.unscaledDeltaTime, 0.05f);
+            UIScale.HandleInput();
             if (result != null || !BattleRules.IsOver) return;
             result = (BattleRules.WinnerId == localPlayerId ? "Победа" : "Поражение") + "\n" + BattleRules.Reason;
         }
 
         void OnGUI()
         {
-            if (style == null)
+            if (style == null || stylesVersion != UIScale.Version)
             {
-                style = new GUIStyle(GUI.skin.label) { fontSize = 16 };
+                stylesVersion = UIScale.Version;
+                style = new GUIStyle(GUI.skin.label) { fontSize = UIScale.Font(16) };
                 style.normal.textColor = Color.white;
-                bigStyle = new GUIStyle(style) { fontSize = 48, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+                bigStyle = new GUIStyle(style) { fontSize = UIScale.Font(48), alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
             }
 
             int own = 0, enemySeen = 0, inCover = 0, pinned = 0, wounded = 0;
@@ -55,25 +58,27 @@ namespace LineOfFire.UI
                 else if (u.IsAlive && u.RenderVisible) enemySeen++;
             }
 
-            GUI.Label(new Rect(12, 8, 900, 24),
+            // Тёмная подложка под строками состояния — чтобы текст читался на любом фоне.
+            GUI.Box(UIScale.R(6, 4, 940, commander != null ? 76 : 54), GUIContent.none);
+            UIScale.Label(UIScale.R(new Rect(12, 6, 930, 24)),
                 $"Свои в строю: {own}   в укрытии: {inCover}   прижаты огнём: {pinned}   ранены: {wounded}   " +
                 $"противник в поле зрения: {enemySeen}", style);
-            GUI.Label(new Rect(12, 30, 900, 24),
-                "ЛКМ — выбрать, рамка — выделить, ПКМ — идти / атаковать, Ctrl+1..9 — группа, U — высадить", style);
+            UIScale.Label(UIScale.R(new Rect(12, 28, 930, 24)),
+                "ЛКМ — выбрать, рамка — выделить, ПКМ — идти / атаковать, Ctrl+1..9 — группа, U — высадить, Ctrl +/− — размер текста", style);
 
             // Для плейтеста: цель прототипа — 100 бойцов при 60 кадрах в секунду.
             int soldiers = 0;
             foreach (var u in Unit.All)
                 if (!u.IsDead && !u.IsStructure) soldiers++;
-            GUI.Label(new Rect(Screen.width - 330, 104, 320, 22),
+            UIScale.Label(UIScale.R(new Rect(UIScale.Width - 330, 104, 320, 22)),
                 $"FPS: {Mathf.RoundToInt(1f / Mathf.Max(0.0001f, smoothedDelta))}   юнитов на карте: {soldiers}", style);
 
             if (commander != null)
-                GUI.Label(new Rect(12, 52, 900, 24),
+                UIScale.Label(UIScale.R(new Rect(12, 50, 930, 24)),
                     $"ИИ противника ({DifficultyName(commander.Difficulty)}): {commander.Status}", style);
 
             if (result != null)
-                GUI.Label(new Rect(0, Screen.height / 2f - 70, Screen.width, 140), result, bigStyle);
+                UIScale.Label(UIScale.R(new Rect(0, UIScale.Height / 2f - 70, UIScale.Width, 140)), result, bigStyle);
         }
 
         static string DifficultyName(AiDifficulty d) =>

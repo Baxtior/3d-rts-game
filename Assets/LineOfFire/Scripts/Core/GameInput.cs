@@ -48,6 +48,17 @@ namespace LineOfFire.Core
         public static bool RotatePressed => K != null && K.rKey.wasPressedThisFrame;
         /// <summary>F9 — тест нагрузки: добавить бойцов обеим сторонам (только в одиночной игре).</summary>
         public static bool StressTestPressed => K != null && K.f9Key.wasPressedThisFrame;
+        /// <summary>Ctrl + "=" / Ctrl + "−" (или + / − на цифровой клавиатуре): масштаб интерфейса. +1, −1 или 0.</summary>
+        public static int UiScaleDelta
+        {
+            get
+            {
+                if (K == null) return 0;
+                if (K.numpadPlusKey.wasPressedThisFrame || (CtrlHeld && K.equalsKey.wasPressedThisFrame)) return 1;
+                if (K.numpadMinusKey.wasPressedThisFrame || (CtrlHeld && K.minusKey.wasPressedThisFrame)) return -1;
+                return 0;
+            }
+        }
 
         public static Vector2 PanAxis
         {
@@ -96,6 +107,15 @@ namespace LineOfFire.Core
         public static bool CancelPressed => Input.GetKeyDown(KeyCode.Escape);
         public static bool RotatePressed => Input.GetKeyDown(KeyCode.R);
         public static bool StressTestPressed => Input.GetKeyDown(KeyCode.F9);
+        public static int UiScaleDelta
+        {
+            get
+            {
+                if (Input.GetKeyDown(KeyCode.KeypadPlus) || (CtrlHeld && Input.GetKeyDown(KeyCode.Equals))) return 1;
+                if (Input.GetKeyDown(KeyCode.KeypadMinus) || (CtrlHeld && Input.GetKeyDown(KeyCode.Minus))) return -1;
+                return 0;
+            }
+        }
 
         public static Vector2 PanAxis
         {

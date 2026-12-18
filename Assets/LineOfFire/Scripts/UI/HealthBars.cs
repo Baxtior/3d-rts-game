@@ -38,11 +38,13 @@ namespace LineOfFire.UI
         {
             if (cam == null) cam = Camera.main;
             if (cam == null || Event.current.type != EventType.Repaint) return;
-            if (woundStyle == null)
+            if (woundStyle == null || stylesVersion != UIScale.Version)
             {
+                stylesVersion = UIScale.Version;
+                moduleStyle = null;
                 woundStyle = new GUIStyle(GUI.skin.label)
                 {
-                    fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter
+                    fontSize = UIScale.Font(18), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter
                 };
                 woundStyle.normal.textColor = new Color(1f, 0.3f, 0.25f);
             }
@@ -55,24 +57,25 @@ namespace LineOfFire.UI
                 float headHeight = u.IsWounded ? 0.8f
                     : u.IsStructure ? u.Definition.footprint.y + 1.5f
                     : u.Definition.height + 0.6f;
-                Vector3 sp = cam.WorldToScreenPoint(u.transform.position + Vector3.up * headHeight);
+                // Всё ниже — в виртуальных единицах экрана (см. UIScale), в пиксели переводит R().
+                Vector3 sp = UIScale.FromScreen(cam.WorldToScreenPoint(u.transform.position + Vector3.up * headHeight));
                 if (sp.z <= 0f) continue;
 
                 float width = u.IsStructure ? 80f : u.Definition.isVehicle ? 50f : 28f;
                 float x = sp.x - width / 2f;
-                float y = Screen.height - sp.y;
+                float y = UIScale.Height - sp.y;
 
                 if (u.IsWounded)
                 {
-                    GUI.Label(new Rect(sp.x - 10f, y - 20f, 20f, 20f), "+", woundStyle);
-                    DrawBar(new Rect(x, y, width, 3f), u.BleedOutFraction, new Color(0.9f, 0.15f, 0.15f));
+                    UIScale.Label(UIScale.R(sp.x - 10f, y - 22f, 20f, 22f), "+", woundStyle);
+                    DrawBar(UIScale.R(x, y, width, 3f), u.BleedOutFraction, new Color(0.9f, 0.15f, 0.15f));
                     continue;
                 }
 
                 // Состояние модулей техники
                 string moduleStatus = u.Modules != null ? u.Modules.StatusText() : null;
                 if (moduleStatus != null)
-                    GUI.Label(new Rect(sp.x - 80f, y - 22f, 160f, 18f), moduleStatus, ModuleStyle());
+                    UIScale.Label(UIScale.R(sp.x - 90f, y - 24f, 180f, 20f), moduleStatus, ModuleStyle());
 
                 bool damaged = u.Health < u.MaxHealth;
                 bool suppressed = u.Suppression > 5f;
@@ -84,7 +87,7 @@ namespace LineOfFire.UI
                 Color fill = own
                     ? Color.Lerp(new Color(0.9f, 0.2f, 0.15f), new Color(0.3f, 0.9f, 0.35f), frac)
                     : new Color(0.9f, 0.25f, 0.2f);
-                DrawBar(new Rect(x, y, width, 4f), frac, fill);
+                DrawBar(UIScale.R(x, y, width, 4f), frac, fill);
 
                 // Подавление
                 if (suppressed)
@@ -93,26 +96,27 @@ namespace LineOfFire.UI
                     Color sc = u.SuppressionState == SuppressionState.Normal
                         ? new Color(1f, 0.9f, 0.3f)
                         : u.SuppressionState == SuppressionState.Pinned ? new Color(1f, 0.6f, 0.15f) : new Color(1f, 0.3f, 0.1f);
-                    DrawBar(new Rect(x, y + 6f, width, 3f), s, sc);
+                    DrawBar(UIScale.R(x, y + 6f, width, 3f), s, sc);
                 }
 
                 // Укрытие
                 if (own && u.Brain != null && u.Brain.InCover)
-                    Draw(new Rect(x - 8f, y - 1f, 6f, 6f), new Color(0.4f, 0.85f, 1f));
+                    Draw(UIScale.R(x - 8f, y - 1f, 6f, 6f), new Color(0.4f, 0.85f, 1f));
 
                 // Медик работает
                 if (treating)
-                    DrawBar(new Rect(x, y - 6f, width, 3f), u.Brain.TreatProgress, Color.white);
+                    DrawBar(UIScale.R(x, y - 6f, width, 3f), u.Brain.TreatProgress, Color.white);
             }
         }
 
         GUIStyle moduleStyle;
+        int stylesVersion = -1;
 
         GUIStyle ModuleStyle()
         {
             if (moduleStyle == null)
             {
-                moduleStyle = new GUIStyle(GUI.skin.label) { fontSize = 12, alignment = TextAnchor.MiddleCenter };
+                moduleStyle = new GUIStyle(GUI.skin.label) { fontSize = UIScale.Font(14), alignment = TextAnchor.MiddleCenter };
                 moduleStyle.normal.textColor = new Color(1f, 0.75f, 0.3f);
             }
             return moduleStyle;

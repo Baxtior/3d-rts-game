@@ -16,6 +16,7 @@ namespace LineOfFire.UI
 
         GUIStyle ownStyle;
         GUIStyle enemyStyle;
+        int stylesVersion = -1;
 
         public void Init(Camera camera, int localPlayer)
         {
@@ -27,9 +28,10 @@ namespace LineOfFire.UI
         {
             if (cam == null) cam = Camera.main;
             if (cam == null || Event.current.type != EventType.Repaint) return;
-            if (ownStyle == null)
+            if (ownStyle == null || stylesVersion != UIScale.Version)
             {
-                ownStyle = new GUIStyle(GUI.skin.label) { fontSize = 13, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+                stylesVersion = UIScale.Version;
+                ownStyle = new GUIStyle(GUI.skin.label) { fontSize = UIScale.Font(14), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
                 ownStyle.normal.textColor = new Color(0.55f, 0.8f, 1f);
                 enemyStyle = new GUIStyle(ownStyle);
                 enemyStyle.normal.textColor = new Color(1f, 0.45f, 0.4f);
@@ -44,11 +46,11 @@ namespace LineOfFire.UI
                 Collider col = c.BlockingCollider;
                 Vector3 top = col != null ? new Vector3(col.bounds.center.x, col.bounds.max.y + 1.2f, col.bounds.center.z)
                                           : c.transform.position + Vector3.up * 3f;
-                Vector3 sp = cam.WorldToScreenPoint(top);
+                Vector3 sp = UIScale.FromScreen(cam.WorldToScreenPoint(top));
                 if (sp.z <= 0f) continue;
 
                 string kind = c is VehicleTransport ? "Десант" : "Гарнизон";
-                GUI.Label(new Rect(sp.x - 70f, Screen.height - sp.y - 10f, 140f, 20f),
+                UIScale.Label(UIScale.R(new Rect(sp.x - 70f, UIScale.Height - sp.y - 10f, 140f, 20f)),
                     $"{kind} {c.Count}/{c.Capacity}", own ? ownStyle : enemyStyle);
             }
         }
