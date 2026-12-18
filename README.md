@@ -264,3 +264,4 @@ Assets/LineOfFire/
 
 - Модели пехоты: "3 soldier low poly (outdated)" (https://sketchfab.com/3d-models/3-soldier-low-poly-outdated-9b5bd75966764a87ae09c8b77e21f4c2) by buh (https://sketchfab.com/buh-late), licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/). Текстуры уменьшены до 1024×1024.
 - Модель танка: "T-80BVM Main Battle Tank" (https://sketchfab.com/3d-models/t-80bvm-main-battle-tank-19afe7688e5e41329ab62652bdd8d0d2) by Jeyhun1985 (https://sketchfab.com/Jeyhun1985), licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/). Модель разрезана на корпус, башню и пушку (меню Line of Fire → Rebuild Tank Model), большие текстуры уменьшены до 1024.
+- Анимации пехоты (стойка, ходьба, бег, стрельба, присед, ползание, падение): Mixamo (https://www.mixamo.com), Adobe. Лежат в Resources/Animations/Soldier.

@@ -80,6 +80,8 @@ namespace LineOfFire.Units
         NavMeshAgent agent;
         UnitCombat combat;
         UnitBrain brain;
+        /// <summary>У бойца есть модель с анимациями: позу задают клипы, а не наклон и сжатие Body.</summary>
+        bool animatedBody;
         VehicleModules modules;
         VehicleTransport transport;
         Collider clickCollider;
@@ -282,6 +284,8 @@ namespace LineOfFire.Units
             body = transform.Find("Body");
             if (body != null)
             {
+                var soldierAnimator = body.GetComponentInChildren<SoldierAnimator>(true);
+                animatedBody = soldierAnimator != null && soldierAnimator.IsAnimated;
                 bodyPosition = body.localPosition;
                 bodyRotation = body.localRotation;
                 bodyScale = body.localScale;
@@ -433,9 +437,9 @@ namespace LineOfFire.Units
             Suppression = 0f;
             Stop();
             SetSelected(false);
-            if (body != null)
+            if (body != null && !animatedBody)
             {
-                // Лежит на земле.
+                // Лежит на земле (у анимированного бойца это делает клип падения).
                 body.localRotation = Quaternion.Euler(90f, 0f, 0f);
                 body.localPosition = new Vector3(0f, 0.3f, 0f);
                 body.localScale = bodyScale;
@@ -448,7 +452,7 @@ namespace LineOfFire.Units
             if (!IsWounded) return;
             IsWounded = false;
             Health = Mathf.Clamp(health, 1f, definition.maxHealth);
-            if (body != null)
+            if (body != null && !animatedBody)
             {
                 body.localRotation = bodyRotation;
                 body.localPosition = bodyPosition;
@@ -565,7 +569,8 @@ namespace LineOfFire.Units
         /// <summary>Подавленный боец пригибается к земле.</summary>
         void UpdatePose()
         {
-            if (body == null || !IsInfantry) return;
+            // Анимированный боец пригибается и ползёт клипами (SoldierAnimator).
+            if (body == null || !IsInfantry || animatedBody) return;
             float crouch = SuppressionState == SuppressionState.Suppressed ? 0.45f
                          : SuppressionState == SuppressionState.Pinned ? 0.75f : 1f;
             Vector3 targetScale = new Vector3(bodyScale.x, bodyScale.y * crouch, bodyScale.z);

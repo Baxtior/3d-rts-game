@@ -8,7 +8,8 @@ namespace LineOfFire.Units
     /// ("3 soldier low poly (outdated)" by buh, CC-BY-4.0, см. license.txt рядом с моделью).
     ///
     /// В файле три бойца со скелетом, но без готовых анимаций. Из файла делаются три шаблона
-    /// (по одному бойцу в каждом), копии шаблонов двигает <see cref="SoldierAnimator"/>.
+    /// (по одному бойцу в каждом). Для каждого собирается Humanoid-аватар, поэтому на них
+    /// ложатся анимации Mixamo из Resources/Animations/Soldier; их проигрывает <see cref="SoldierAnimator"/>.
     /// Если модель не загрузилась (нет пакета glTFast), возвращается null и фабрика рисует капсулу.
     /// </summary>
     public static class SoldierModels
@@ -144,7 +145,131 @@ namespace LineOfFire.Units
             float h = bounds.size.y > 0.01f ? bounds.size.y : 1f;
             pivot.localScale = Vector3.one / h;
             pivot.localPosition = new Vector3(-bounds.center.x, -bounds.min.y, -bounds.center.z) / h;
+
+            // Лёжа и ползком боец выходит за габариты позы покоя: расширяем, чтобы его не отсекала камера.
+            foreach (var r in renderers)
+            {
+                Bounds lb = r.localBounds;
+                lb.extents *= 2f;
+                r.localBounds = lb;
+            }
+
+            var animator = template.AddComponent<Animator>();
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.CullCompletely;
+            animator.avatar = BuildAvatar(template);
             return template;
+        }
+
+        // ---------- Humanoid-аватар ----------
+
+        /// <summary>
+        /// Кости модели "3 soldier low poly" называются Bone.NNN_&lt;имя бойца&gt;. Сопоставление с
+        /// человеческим скелетом Unity; левую и правую сторону определяем по положению кости.
+        /// Пары: (кость A, кость B), какая из них левая — решает BuildAvatar.
+        /// </summary>
+        static readonly (string human, string bone)[] CenterBones =
+        {
+            ("Hips", "Bone_"), ("Spine", "Bone.002_"), ("Chest", "Bone.003_"),
+            ("Neck", "Bone.004_"), ("Head", "Bone.005_"),
+        };
+
+        static readonly (string human, string a, string b)[] SideBones =
+        {
+            ("Shoulder", "Bone.006_", "Bone.035_"),
+            ("UpperArm", "Bone.013_", "Bone.036_"),
+            ("LowerArm", "Bone.014_", "Bone.037_"),
+            ("Hand", "Bone.015_", "Bone.038_"),
+            ("UpperLeg", "Bone.007_", "Bone.010_"),
+            ("LowerLeg", "Bone.008_", "Bone.011_"),
+            ("Foot", "Bone.009_", "Bone.012_"),
+        };
+
+        static Avatar BuildAvatar(GameObject template)
+        {
+            Transform root = template.transform;
+
+            // Имена в скелете аватара должны быть уникальны.
+            var names = new HashSet<string>();
+            var all = root.GetComponentsInChildren<Transform>(true);
+            foreach (var t in all)
+            {
+                string n = t.name;
+                for (int i = 1; !names.Add(n); i++) n = t.name + "#" + i;
+                t.name = n;
+            }
+
+            var human = new List<HumanBone>();
+            void Map(string humanName, Transform t)
+            {
+                if (t == null) return;
+                var hb = new HumanBone { humanName = humanName, boneName = t.name };
+                hb.limit.useDefaultValues = true;
+                human.Add(hb);
+            }
+
+            foreach (var (h, bone) in CenterBones) Map(h, FindPrefix(root, bone));
+            foreach (var (h, a, b) in SideBones)
+            {
+                Transform ta = FindPrefix(root, a), tb = FindPrefix(root, b);
+                if (ta == null || tb == null) continue;
+                // Модель смотрит вдоль +Z шаблона: слева отрицательный X.
+                bool aIsLeft = root.InverseTransformPoint(ta.position).x < root.InverseTransformPoint(tb.position).x;
+                Map("Left " + h, aIsLeft ? ta : tb);
+                Map("Right " + h, aIsLeft ? tb : ta);
+            }
+            // Названия в HumanTrait: "LeftUpperArm", а не "Left UpperArm".
+            for (int i = 0; i < human.Count; i++)
+            {
+                var hb = human[i];
+                hb.humanName = HumanTraitName(hb.humanName);
+                human[i] = hb;
+            }
+
+            var skeleton = new List<SkeletonBone>();
+            foreach (var t in all)
+                skeleton.Add(new SkeletonBone
+                {
+                    name = t.name,
+                    position = t.localPosition,
+                    rotation = t.localRotation,
+                    scale = t.localScale,
+                });
+
+            var desc = new HumanDescription
+            {
+                human = human.ToArray(),
+                skeleton = skeleton.ToArray(),
+                upperArmTwist = 0.5f, lowerArmTwist = 0.5f,
+                upperLegTwist = 0.5f, lowerLegTwist = 0.5f,
+                armStretch = 0.05f, legStretch = 0.05f,
+                feetSpacing = 0f,
+                hasTranslationDoF = false,
+            };
+            Avatar avatar = AvatarBuilder.BuildHumanAvatar(template, desc);
+            avatar.name = template.name + "_Avatar";
+            if (!avatar.isValid || !avatar.isHuman)
+                Debug.LogWarning($"[Line of Fire] Не удалось собрать скелет для анимаций бойца {template.name}.");
+            return avatar;
+        }
+
+        static string HumanTraitName(string spaced)
+        {
+            string compact = spaced.Replace(" ", "");
+            foreach (string n in HumanTrait.BoneName)
+                if (n.Replace(" ", "") == compact) return n;
+            return spaced;
+        }
+
+        static Transform FindPrefix(Transform t, string prefix)
+        {
+            if (t.name.StartsWith(prefix)) return t;
+            foreach (Transform c in t)
+            {
+                var f = FindPrefix(c, prefix);
+                if (f != null) return f;
+            }
+            return null;
         }
 
         public static Transform FindByName(Transform t, string name)
