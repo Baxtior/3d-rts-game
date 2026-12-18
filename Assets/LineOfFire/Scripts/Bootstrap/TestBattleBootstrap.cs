@@ -143,7 +143,7 @@ namespace LineOfFire.Bootstrap
             SpawnGroup(UnitCatalog.MachineGunner, faction, owner, P(army + new Vector3(4f, 0f, 0f)), 2);
             SpawnGroup(UnitCatalog.AntiTank, faction, owner, P(army + new Vector3(12f, 0f, 0f)), 1);
             SpawnGroup(UnitCatalog.Engineer, faction, owner, P(army + new Vector3(12f, 0f, -6f)), 1);
-            SpawnGroup(Named(UnitCatalog.Apc, "БМП"), faction, owner, P(army + new Vector3(0f, 0f, -14f)), 1);
+            SpawnGroup(UnitCatalog.Tank, faction, owner, P(army + new Vector3(0f, 0f, -14f)), 1);
         }
 
         static UnitDefinition Renamed(UnitDefinition def, string name)
