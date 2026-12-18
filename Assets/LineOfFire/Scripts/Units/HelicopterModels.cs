@@ -65,7 +65,11 @@ namespace LineOfFire.Units
             Vector3 sourceCenter = new Vector3(centerX, 0.16f, 0f);
             Vector3 Bake(Vector3 p) => turn * ((p - sourceCenter) * scale);
 
-            Mesh mesh = BakeMesh(filter, turn, Bake);
+            Mesh baked = BakeMesh(filter, turn, Bake);
+            // Ради FPS: 90 тыс. треугольников модели упрощаются в несколько раз.
+            Mesh mesh = MeshSimplifier.Simplify(baked, 0.15f, true, 0.1f);
+            Debug.Log($"[Line of Fire] Вертолёт: {MeshSimplifier.LastStats}");
+            Object.Destroy(baked);
 
             template = new GameObject("HelicopterTemplate");
             template.SetActive(false);

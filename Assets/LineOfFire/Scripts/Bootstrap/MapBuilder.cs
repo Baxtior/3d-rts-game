@@ -114,6 +114,9 @@ namespace LineOfFire.Bootstrap
             // Коллайдеры должны встать на места до расчёта сетки и точек укрытий.
             Physics.SyncTransforms();
             BakeNavMesh(ground);
+            // Ради FPS: неподвижная база склеивается в несколько больших мешей (после сетки навигации,
+            // которая читает исходные меши).
+            foreach (GameObject compound in compounds) StaticBatchingUtility.Combine(compound);
             CoverPoints.Generate(covers);
 
             BuildCapturePoint("Чарли", Vector3.zero);
@@ -325,6 +328,7 @@ namespace LineOfFire.Bootstrap
             Vector3 forward = side == 0 ? Vector3.forward : Vector3.back;
             GameObject compound = BaseCompound.Build(environment, hq, forward, covers);
             if (compound == null) return;
+            compounds.Add(compound);
             // Деревья и камни в базе не растут.
             foreach (var r in compound.GetComponentsInChildren<Renderer>())
                 if (r.bounds.size.x * r.bounds.size.z > 20f) keepClear.Add(new Vector3(r.bounds.center.x, 0f, r.bounds.center.z));
@@ -592,6 +596,8 @@ namespace LineOfFire.Bootstrap
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return r;
         }
+
+        readonly List<GameObject> compounds = new List<GameObject>();
 
         void BakeNavMesh(GameObject ground)
         {

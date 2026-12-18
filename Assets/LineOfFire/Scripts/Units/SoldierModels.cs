@@ -127,6 +127,10 @@ namespace LineOfFire.Units
             for (int i = 0; i < branches.Count; i++)
                 if (i != index) DestroyNow(branches[i].gameObject);
 
+            // Ради FPS: бойцов на поле много, сетка упрощается (веса костей сохраняются).
+            var (before, after) = LineOfFire.Core.MeshSimplifier.SimplifyHierarchy(instance, 0.15f, 0.02f);
+            Debug.Log($"[Line of Fire] Боец {index}: треугольников {before} -> {after}");
+
             var renderers = instance.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             Bounds bounds = renderers[0].bounds;
             foreach (var r in renderers)

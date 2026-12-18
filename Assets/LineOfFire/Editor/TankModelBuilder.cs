@@ -30,7 +30,9 @@ namespace LineOfFire.EditorTools
         public static void EnsureBuilt()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
-            if (AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath) != null &&
+            // Префаб старой сборки (без LOD) тоже пересобирается: в новой сетка упрощена.
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            if (prefab != null && prefab.GetComponent<LODGroup>() != null &&
                 AssetDatabase.LoadAssetAtPath<Mesh>(MeshesPath) != null) return;
             if (AssetDatabase.LoadAssetAtPath<GameObject>(SourcePath) == null) return;
             Build();
@@ -207,6 +209,7 @@ namespace LineOfFire.EditorTools
             muzzle.localPosition = new Vector3(0f, barrelAxis, gunMax.z) - gunPivot;
 
             int index = 0;
+            var partMeshes = new Dictionary<Part, List<(Mesh mesh, Material mat)>>();
             foreach (var pair in builders)
             {
                 Part part = pair.Key.Item1;
@@ -227,14 +230,56 @@ namespace LineOfFire.EditorTools
                 if (!b.hasTangents) mesh.RecalculateTangents();
                 mesh.UploadMeshData(false);
 
-                if (container == null) { AssetDatabase.CreateAsset(mesh, MeshesPath); container = mesh; }
-                else AssetDatabase.AddObjectToAsset(mesh, container);
-
-                var go = new GameObject(mesh.name);
-                go.transform.SetParent(parent, false);
-                go.AddComponent<MeshFilter>().sharedMesh = mesh;
-                go.AddComponent<MeshRenderer>().sharedMaterial = mat;
+                if (!partMeshes.TryGetValue(part, out var list)) partMeshes[part] = list = new List<(Mesh, Material)>();
+                list.Add((mesh, mat));
             }
+
+            // Ради FPS: детали каждой части сливаются в один меш (подсетка на материал),
+            // упрощаются, и к ним добавляется дальний LOD. Исходная сетка ~355 тыс. треугольников.
+            var lod0 = new List<Renderer>();
+            var lod1 = new List<Renderer>();
+            int tris0 = 0, tris1 = 0, trisSource = 0;
+            foreach (var pair in partMeshes)
+            {
+                Part part = pair.Key;
+                Transform parent = part == Part.Gun ? gun : part == Part.Turret ? turret : hull;
+                var combine = new CombineInstance[pair.Value.Count];
+                var mats = new Material[pair.Value.Count];
+                for (int i = 0; i < combine.Length; i++)
+                {
+                    combine[i] = new CombineInstance { mesh = pair.Value[i].mesh, transform = Matrix4x4.identity };
+                    mats[i] = pair.Value[i].mat;
+                }
+                var merged = new Mesh { name = $"T80_{part}", indexFormat = IndexFormat.UInt32 };
+                merged.CombineMeshes(combine, false, false);
+                trisSource += TriangleCount(merged);
+
+                Mesh near = LineOfFire.Core.MeshSimplifier.Simplify(merged, NearQuality, true, 0.04f);
+                near.name = $"T80_{part}_LOD0";
+                stats.AppendLine($"{part}: {LineOfFire.Core.MeshSimplifier.LastStats}");
+                Mesh far = LineOfFire.Core.MeshSimplifier.Simplify(merged, FarQuality, false, 0.1f);
+                far.name = $"T80_{part}_LOD1";
+                tris0 += TriangleCount(near);
+                tris1 += TriangleCount(far);
+                foreach (Mesh m in new[] { near, far })
+                {
+                    m.UploadMeshData(false);
+                    if (container == null) { AssetDatabase.CreateAsset(m, MeshesPath); container = m; }
+                    else AssetDatabase.AddObjectToAsset(m, container);
+                }
+                lod0.Add(AddRenderer(parent, near, mats));
+                lod1.Add(AddRenderer(parent, far, mats));
+                Object.DestroyImmediate(merged);
+                foreach (var pm in pair.Value) Object.DestroyImmediate(pm.mesh);
+            }
+            var lodGroup = root.AddComponent<LODGroup>();
+            lodGroup.SetLODs(new[]
+            {
+                new LOD(0.12f, lod0.ToArray()),
+                new LOD(0.006f, lod1.ToArray())
+            });
+            lodGroup.RecalculateBounds();
+            stats.AppendLine($"Треугольники: было {trisSource}, LOD0 {tris0}, LOD1 {tris1}");
             AssetDatabase.SaveAssets();
 
             PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
@@ -243,6 +288,27 @@ namespace LineOfFire.EditorTools
 
             Debug.Log($"[Line of Fire] Танк собран: {PrefabPath}. Погон {turretPivot}, цапфы {gunPivot}, " +
                       $"дуло z={gunMax.z:F2}, частей {builders.Count}.\n{stats}");
+        }
+
+        // Доля треугольников: ближний вид и дальний (на экране танк мельче 12% высоты).
+        const float NearQuality = 0.1f;
+        const float FarQuality = 0.02f;
+
+        static Renderer AddRenderer(Transform parent, Mesh mesh, Material[] mats)
+        {
+            var go = new GameObject(mesh.name);
+            go.transform.SetParent(parent, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterials = mats;
+            return r;
+        }
+
+        static int TriangleCount(Mesh m)
+        {
+            int n = 0;
+            for (int i = 0; i < m.subMeshCount; i++) n += (int)m.GetIndexCount(i) / 3;
+            return n;
         }
 
         static bool IsTurret(Vector3 p) =>

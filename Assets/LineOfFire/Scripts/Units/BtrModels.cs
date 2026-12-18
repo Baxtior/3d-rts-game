@@ -93,6 +93,9 @@ namespace LineOfFire.Units
         {
             GameObject model = Object.Instantiate(source);
             model.transform.position = Vector3.zero;
+            // Ради FPS: сетка упрощается, мелкие детали (болты, заклёпки) убираются.
+            var (before, after) = LineOfFire.Core.MeshSimplifier.SimplifyHierarchy(model, 0.25f, 0.03f);
+            Debug.Log($"[Line of Fire] БТР: треугольников {before} -> {after}");
             Transform turretNode = Find(model.transform, "turret");
             Transform mountNode = Find(model.transform, "mount");
             Transform weaponNode = Find(model.transform, "weapon");
