@@ -166,7 +166,8 @@ namespace LineOfFire.UI
         void DrawStructure(Unit s)
         {
             UnitDefinition def = s.Definition;
-            var r = new Rect(12, UIScale.Height - 170, 620, 158);
+            int buttons = (def.produces?.Length ?? 0) + (def.builds?.Length ?? 0);
+            var r = new Rect(12, UIScale.Height - 192, Mathf.Max(620f, 20f + buttons * 122f), 180);
             UIBlocker.Register(UIScale.R(r));
             GUI.Box(UIScale.R(r), GUIContent.none, box);
 
@@ -182,20 +183,26 @@ namespace LineOfFire.UI
 
             float x = r.x + 10;
             float y = r.y + 34;
-            const float bw = 112, bh = 44;
+            const float bw = 116, bh = 56;
 
             // Найм.
             ProductionQueue queue = s.GetComponent<ProductionQueue>();
+            string hint = null;
             if (queue != null && def.produces != null)
             {
                 foreach (string key in def.produces)
                 {
                     UnitDefinition ud = UnitCatalog.Get(key);
                     if (ud == null) continue;
-                    GUI.enabled = PlayerEconomy.CanAfford(localPlayerId, ud) && queue.Queue.Count < ProductionQueue.MaxQueue;
-                    if (GUI.Button(UIScale.R(new Rect(x, y, bw, bh)), $"{ud.displayName}\n{Cost(ud)}", button))
+                    // Если нанять нельзя, на кнопке сразу видно почему.
+                    string blocked = WhyCannotHire(ud, queue);
+                    GUI.enabled = blocked == null;
+                    string text = blocked == null ? $"{ud.displayName}\n{Cost(ud)}" : $"{ud.displayName}\n{blocked}";
+                    if (GUI.Button(UIScale.R(new Rect(x, y, bw, bh)), text, button))
                         CommandBus.Issue(new ProduceCommand(localPlayerId, s.Id, key));
                     x += bw + 6;
+                    if (blocked != null && ud.costFuel > 0 && PlayerEconomy.Get(localPlayerId).Fuel < ud.costFuel)
+                        hint = "Технике нужно топливо: его возят грузовики со склада в штаб. Найми грузовик в штабе (2–3 грузовика — хороший запас).";
                 }
                 GUI.enabled = true;
             }
@@ -234,8 +241,21 @@ namespace LineOfFire.UI
                     qx += 100;
                 }
                 UIScale.Label(UIScale.R(new Rect(r.x + 10, qy + 30, 600, 36)),
-                    "Клик по юниту в очереди — отменить. ПКМ по земле — точка сбора для новых юнитов.", small);
+                    hint ?? "Клик по юниту в очереди — отменить. ПКМ по земле — точка сбора для новых юнитов.", small);
             }
+        }
+
+        /// <summary>Почему сейчас нельзя нанять юнита (null — можно).</summary>
+        string WhyCannotHire(UnitDefinition d, ProductionQueue queue)
+        {
+            if (queue.Queue.Count >= ProductionQueue.MaxQueue) return "очередь полна";
+            PlayerEconomy.Stock st = PlayerEconomy.Get(localPlayerId);
+            int needSupply = Mathf.CeilToInt(d.costSupply - st.Supply);
+            int needFuel = Mathf.CeilToInt(d.costFuel - st.Fuel);
+            if (needFuel > 0 && needSupply > 0) return $"не хватает {needSupply} сн. и {needFuel} топл.";
+            if (needFuel > 0) return $"не хватает {needFuel} топл.";
+            if (needSupply > 0) return $"не хватает {needSupply} сн.";
+            return null;
         }
 
         static string Cost(UnitDefinition d) =>
