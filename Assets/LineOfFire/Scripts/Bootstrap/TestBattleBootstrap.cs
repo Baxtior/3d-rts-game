@@ -261,7 +261,7 @@ namespace LineOfFire.Bootstrap
 
         static void EnsureLight()
         {
-            foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+            foreach (var l in FindObjectsByType<Light>())
                 if (l.type == LightType.Directional) return;
 
             var go = new GameObject("Sun");
