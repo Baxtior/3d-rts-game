@@ -15,7 +15,7 @@ namespace LineOfFire.Visibility
         const float UnexploredAlpha = 0.82f;
         const float ExploredAlpha = 0.5f;
 
-        [SerializeField] int resolution = 128;
+        [SerializeField] int resolution = 192;
         [SerializeField] float height = 0.15f;
 
         int localPlayerId;

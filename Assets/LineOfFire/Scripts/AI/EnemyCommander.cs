@@ -28,8 +28,6 @@ namespace LineOfFire.AI
     /// 3. Оборона: если игрок подошёл к базе, все свободные войска атакуют его.
     /// 4. Атака волнами: набрав достаточно войск, отряд идёт на точки, а затем на базу игрока.
     /// 5. Отход: отряд, потерявший большую часть бойцов, отходит к базе и пополняется.
-    ///
-    /// Юниты, стоявшие на карте в начале боя (оборона посёлка), командир не трогает: они держат позиции.
     /// </summary>
     public class EnemyCommander : MonoBehaviour
     {
@@ -89,7 +87,6 @@ namespace LineOfFire.AI
         int wavesSent;
 
         readonly HashSet<int> known = new HashSet<int>();
-        readonly HashSet<int> holders = new HashSet<int>();
         readonly List<int> pool = new List<int>();
         readonly List<Squad> squads = new List<Squad>();
         readonly HashSet<int> rallySet = new HashSet<int>();
@@ -185,9 +182,8 @@ namespace LineOfFire.AI
                 known.Add(u.Id);
                 // Грузовики работают сами.
                 if (u.Definition.isTruck) continue;
-                // Всё, что было на карте при первом осмотре, — гарнизон позиций.
-                if (!initialized) holders.Add(u.Id);
-                else pool.Add(u.Id);
+                // Стартовый отряд тоже идёт в дело: на симметричной карте обороняемых позиций нет.
+                pool.Add(u.Id);
             }
             initialized = true;
         }

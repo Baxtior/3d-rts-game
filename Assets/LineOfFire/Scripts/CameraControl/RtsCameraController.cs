@@ -14,7 +14,7 @@ namespace LineOfFire.CameraControl
         [SerializeField] Camera cam;
 
         [Header("Движение")]
-        [SerializeField] float panSpeed = 40f;
+        [SerializeField] float panSpeed = 60f;
         [SerializeField] bool edgePan = true;
         [SerializeField] float edgeSize = 12f;
         [SerializeField] Vector2 boundsMin = new Vector2(-200f, -200f);
@@ -41,6 +41,17 @@ namespace LineOfFire.CameraControl
         float yaw;
 
         public Camera Camera => cam;
+
+        /// <summary>Перелететь к точке (клик по мини-карте).</summary>
+        public void JumpTo(Vector3 point)
+        {
+            targetPosition.x = Mathf.Clamp(point.x, boundsMin.x, boundsMax.x);
+            targetPosition.z = Mathf.Clamp(point.z, boundsMin.y, boundsMax.y);
+        }
+
+        /// <summary>Куда смотрит камера (точка на земле в центре экрана, без сглаживания).</summary>
+        public Vector3 Focus => targetPosition;
+        public float Yaw => yaw;
 
         public void Init(Camera camera, Vector2 min, Vector2 max)
         {
