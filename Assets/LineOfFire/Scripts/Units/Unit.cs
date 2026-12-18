@@ -578,6 +578,7 @@ namespace LineOfFire.Units
         public void TakeDamage(float amount, Unit attacker)
         {
             if (!IsAlive || amount <= 0f) return;
+            amount *= definition.damageTaken; // бронежилеты «Эгиды»
             Health = Mathf.Max(0f, Health - amount);
             if (attacker != null)
             {

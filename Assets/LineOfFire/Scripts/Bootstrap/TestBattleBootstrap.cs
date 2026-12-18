@@ -35,6 +35,12 @@ namespace LineOfFire.Bootstrap
         [Tooltip("Сложность ИИ противника. Выбирается в меню перед боем.")]
         [SerializeField] AiDifficulty aiDifficulty = AiDifficulty.Normal;
 
+        /// <summary>
+        /// Фракция игрока на юге (одиночная игра и хост). Противник получает другую.
+        /// Клиент сетевой игры узнаёт фракции по штабам, которые пришлёт хост.
+        /// </summary>
+        public static Faction HostFaction = Faction.Aegis;
+
         Transform environment;
         MapBuilder map;
 
@@ -68,8 +74,8 @@ namespace LineOfFire.Bootstrap
             battleStarted = true;
             int localPlayer = NetSession.LocalPlayerId;
 
-            PlayerEconomy.Register(PlayerId, Faction.Aegis);
-            PlayerEconomy.Register(EnemyId, Faction.Monolith);
+            PlayerEconomy.Register(PlayerId, HostFaction);
+            PlayerEconomy.Register(EnemyId, FactionRoster.Opponent(HostFaction));
 
             var systems = new GameObject("BattleSystems");
             // Хост начинает рассылать появление юнитов ещё до того, как их создаст.
@@ -115,24 +121,21 @@ namespace LineOfFire.Bootstrap
         {
             // Тест нагрузки для плейтеста: по 10 стрелков каждой стороне у их баз.
             if (!battleStarted || NetSession.Mode != NetMode.Offline || !GameInput.StressTestPressed) return;
-            SpawnGroup(UnitCatalog.Rifleman, Faction.Aegis, PlayerId, MapBuilder.SouthArmy, 10);
-            SpawnGroup(Renamed(UnitCatalog.Rifleman, "Мотострелок"), Faction.Monolith, EnemyId,
-                MapBuilder.Mirror(MapBuilder.SouthArmy), 10);
+            Faction enemy = FactionRoster.Opponent(HostFaction);
+            SpawnGroup(UnitCatalog.Get("rifleman", HostFaction), HostFaction, PlayerId, MapBuilder.SouthArmy, 10);
+            SpawnGroup(UnitCatalog.Get("rifleman", enemy), enemy, EnemyId, MapBuilder.Mirror(MapBuilder.SouthArmy), 10);
         }
 
         void SpawnArmies(NetMode mode)
         {
-            // Обе стороны начинают одинаково: штаб, казарма, грузовик и стартовый отряд перед базой.
-            SpawnSide(PlayerId, Faction.Aegis, false);
-            SpawnSide(EnemyId, Faction.Monolith, true);
+            SpawnSide(PlayerId, HostFaction, false);
+            SpawnSide(EnemyId, FactionRoster.Opponent(HostFaction), true);
         }
 
         void SpawnSide(int owner, Faction faction, bool north)
         {
             Vector3 P(Vector3 south) => north ? MapBuilder.Mirror(south) : south;
             Vector3 forward = north ? Vector3.back : Vector3.forward;
-            UnitDefinition Named(UnitDefinition def, string monolithName) =>
-                north && monolithName != null ? Renamed(def, monolithName) : def;
 
             UnitFactory.Create("hq", faction, owner, P(MapBuilder.SouthHq), forward);
             // Казарма — на своём месте внутри базы штаба.
@@ -141,22 +144,32 @@ namespace LineOfFire.Bootstrap
                                    Quaternion.Euler(0f, barracksSlot.yaw, 0f) * Vector3.forward);
             UnitFactory.Create("truck", faction, owner, P(MapBuilder.SouthTruck), north ? Vector3.left : Vector3.right);
 
+            // Старт у фракций разный (правило №1: асимметрия).
             Vector3 army = MapBuilder.SouthArmy;
-            SpawnGroup(Named(UnitCatalog.Rifleman, "Мотострелок"), faction, owner, P(army + new Vector3(-14f, 0f, 0f)), 6);
-            SpawnGroup(UnitCatalog.Medic, faction, owner, P(army + new Vector3(-14f, 0f, -6f)), 1);
-            SpawnGroup(UnitCatalog.MachineGunner, faction, owner, P(army + new Vector3(4f, 0f, 0f)), 2);
-            SpawnGroup(UnitCatalog.AntiTank, faction, owner, P(army + new Vector3(12f, 0f, 0f)), 1);
-            SpawnGroup(UnitCatalog.Engineer, faction, owner, P(army + new Vector3(12f, 0f, -6f)), 1);
-            SpawnGroup(UnitCatalog.Tank, faction, owner, P(army + new Vector3(0f, 0f, -14f)), 1);
-            // Вертолёт пока выдаётся только на старте, нанять его нельзя.
-            SpawnGroup(UnitCatalog.Helicopter, faction, owner, P(army + new Vector3(-30f, 0f, -20f)), 1);
+            if (faction == Faction.Aegis)
+            {
+                // Мало, но элита: операторы, ПТРК, глаза в небе.
+                SpawnGroup(UnitCatalog.Get("rifleman", faction), faction, owner, P(army + new Vector3(-14f, 0f, 0f)), 5);
+                SpawnGroup(UnitCatalog.Get("medic", faction), faction, owner, P(army + new Vector3(-14f, 0f, -6f)), 1);
+                SpawnGroup(UnitCatalog.Get("mg", faction), faction, owner, P(army + new Vector3(4f, 0f, 0f)), 1);
+                SpawnGroup(UnitCatalog.Get("at", faction), faction, owner, P(army + new Vector3(12f, 0f, 0f)), 1);
+                SpawnGroup(UnitCatalog.Get("engineer", faction), faction, owner, P(army + new Vector3(12f, 0f, -6f)), 1);
+                SpawnGroup(UnitCatalog.Get("recon_drone", faction), faction, owner, P(army + new Vector3(0f, 0f, -10f)), 1);
+                // Вертолёт пока выдаётся только на старте, нанять его нельзя.
+                SpawnGroup(UnitCatalog.Get("heli", faction), faction, owner, P(army + new Vector3(-30f, 0f, -20f)), 1);
+            }
+            else
+            {
+                // Масса и броня: много мотострелков, гранатомёты, сапёры и танк.
+                SpawnGroup(UnitCatalog.Get("rifleman", faction), faction, owner, P(army + new Vector3(-14f, 0f, 0f)), 9);
+                SpawnGroup(UnitCatalog.Get("medic", faction), faction, owner, P(army + new Vector3(-14f, 0f, -8f)), 1);
+                SpawnGroup(UnitCatalog.Get("mg", faction), faction, owner, P(army + new Vector3(4f, 0f, 0f)), 2);
+                SpawnGroup(UnitCatalog.Get("at", faction), faction, owner, P(army + new Vector3(12f, 0f, 0f)), 2);
+                SpawnGroup(UnitCatalog.Get("engineer", faction), faction, owner, P(army + new Vector3(12f, 0f, -6f)), 2);
+                SpawnGroup(UnitCatalog.Get("tank", faction), faction, owner, P(army + new Vector3(0f, 0f, -14f)), 1);
+            }
         }
 
-        static UnitDefinition Renamed(UnitDefinition def, string name)
-        {
-            def.displayName = name;
-            return def;
-        }
 
         // ---------- Юниты ----------
 

@@ -72,10 +72,14 @@ namespace LineOfFire.UI
             if (marker != null) marker.SetActive(false);
         }
 
+        /// <summary>Способности фракции этого игрока: у «Эгиды» и «Монолита» они разные.</summary>
+        AbilityDefinition[] Mine => AbilityCatalog.ForFaction(LineOfFire.Units.FactionRoster.Of(localPlayerId));
+
         void Update()
         {
-            for (int i = 0; i < AbilityCatalog.All.Length; i++)
-                if (GameInput.AbilityPressed(i)) Begin(AbilityCatalog.All[i]);
+            var mine = Mine;
+            for (int i = 0; i < mine.Length; i++)
+                if (GameInput.AbilityPressed(i)) Begin(mine[i]);
 
             if (pending == null) return;
             if (cam == null) cam = Camera.main;
@@ -93,7 +97,8 @@ namespace LineOfFire.UI
             if (!ground.Raycast(ray, out float enter)) return;
             Vector3 point = ray.GetPoint(enter);
             marker.transform.position = point + Vector3.up * 0.12f;
-            Color color = pending.type == AbilityType.Artillery ? new Color(1f, 0.3f, 0.2f, 0.3f)
+            bool strike = pending.type == AbilityType.Artillery || pending.type == AbilityType.Barrage || pending.type == AbilityType.Precision;
+            Color color = strike ? new Color(1f, 0.3f, 0.2f, 0.3f)
                         : pending.type == AbilityType.Smoke ? new Color(0.8f, 0.8f, 0.8f, 0.3f)
                         : new Color(0.3f, 0.8f, 1f, 0.25f);
             markerRenderer.sharedMaterial = Materials.GetTransparent(color);
@@ -120,7 +125,7 @@ namespace LineOfFire.UI
         void OnGUI()
         {
             EnsureStyles();
-            var abilities = AbilityCatalog.All;
+            var abilities = Mine;
             const float rowHeight = 58f;
             var r = new Rect(UIScale.Width - 390, 132, 380, 36 + abilities.Length * rowHeight + (pending != null ? 24 : 0));
             UIBlocker.Register(UIScale.R(r));

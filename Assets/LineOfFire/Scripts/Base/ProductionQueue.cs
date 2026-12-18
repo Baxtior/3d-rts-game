@@ -29,7 +29,7 @@ namespace LineOfFire.Base
             get
             {
                 if (queue.Count == 0) return 0f;
-                var def = UnitCatalog.Get(queue[0]);
+                var def = UnitCatalog.Get(queue[0], self.Faction);
                 return def == null ? 0f : Mathf.Clamp01(progress / Mathf.Max(0.1f, def.buildTime));
             }
         }
@@ -46,7 +46,7 @@ namespace LineOfFire.Base
         public bool TryEnqueue(string key)
         {
             if (!self.IsAlive || !self.IsConstructed || !CanProduce(key) || queue.Count >= MaxQueue) return false;
-            UnitDefinition def = UnitCatalog.Get(key);
+            UnitDefinition def = UnitCatalog.Get(key, self.Faction);
             if (!PlayerEconomy.TrySpend(self.OwnerId, def)) return false;
             queue.Add(key);
             return true;
@@ -55,7 +55,7 @@ namespace LineOfFire.Base
         public void Cancel(int index)
         {
             if (index < 0 || index >= queue.Count) return;
-            PlayerEconomy.Refund(self.OwnerId, UnitCatalog.Get(queue[index]));
+            PlayerEconomy.Refund(self.OwnerId, UnitCatalog.Get(queue[index], self.Faction));
             if (index == 0) progress = 0f;
             queue.RemoveAt(index);
         }
@@ -71,7 +71,7 @@ namespace LineOfFire.Base
         {
             queue.Clear();
             queue.AddRange(keys);
-            UnitDefinition def = queue.Count > 0 ? UnitCatalog.Get(queue[0]) : null;
+            UnitDefinition def = queue.Count > 0 ? UnitCatalog.Get(queue[0], self.Faction) : null;
             progress = def != null ? progress01 * def.buildTime : 0f;
             HasRallyPoint = hasRally;
             RallyPoint = rally;
@@ -81,7 +81,7 @@ namespace LineOfFire.Base
         {
             if (!NetSession.IsSimulating) return;
             if (!self.IsAlive || !self.IsConstructed || queue.Count == 0) return;
-            UnitDefinition def = UnitCatalog.Get(queue[0]);
+            UnitDefinition def = UnitCatalog.Get(queue[0], self.Faction);
             if (def == null)
             {
                 queue.RemoveAt(0);

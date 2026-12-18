@@ -13,24 +13,42 @@ namespace LineOfFire.Abilities
     /// </summary>
     public class ArtilleryStrike : MonoBehaviour
     {
-        const int Shells = 8;
-        const float ShellInterval = 0.45f;
-        const float ShellDamage = 120f;
-        const float BlastRadius = 5f;
-        const float SuppressionRadius = 9f;
-        const float ArmorFactor = 0.5f;
+        /// <summary>Вид удара: обычный артудар, высокоточный («Эгида»), огневой вал («Монолит»).</summary>
+        public enum Profile { Standard, Precision, Barrage }
 
+        struct Settings
+        {
+            public int shells;
+            public float interval, damage, blast, suppressionRadius, armorFactor, scatter;
+        }
+
+        static Settings For(Profile p)
+        {
+            switch (p)
+            {
+                case Profile.Precision:
+                    // Управляемые ракеты: почти без разброса, бьют сверху в крышу — броня не спасает.
+                    return new Settings { shells = 2, interval = 0.6f, damage = 420f, blast = 3.5f, suppressionRadius = 7f, armorFactor = 1f, scatter = 0.3f };
+                case Profile.Barrage:
+                    return new Settings { shells = 22, interval = 0.25f, damage = 110f, blast = 5f, suppressionRadius = 10f, armorFactor = 0.5f, scatter = 1f };
+                default:
+                    return new Settings { shells = 8, interval = 0.45f, damage = 120f, blast = 5f, suppressionRadius = 9f, armorFactor = 0.5f, scatter = 1f };
+            }
+        }
+
+        Settings settings;
         int owner;
         float radius;
         bool simulate;
-        int shellsLeft = Shells;
+        int shellsLeft;
         float timer;
         GameObject marker;
 
         /// <summary>Объявлен артудар: владелец, центр, радиус (для оповещений).</summary>
         public static event System.Action<int, Vector3, float> Incoming;
 
-        public static void Spawn(int owner, Vector3 center, float radius, float delay, bool simulate)
+        public static void Spawn(int owner, Vector3 center, float radius, float delay, bool simulate,
+                                 Profile profile = Profile.Standard)
         {
             Incoming?.Invoke(owner, center, radius);
             var go = new GameObject("ArtilleryStrike");
@@ -40,6 +58,8 @@ namespace LineOfFire.Abilities
             a.radius = radius;
             a.simulate = simulate;
             a.timer = delay;
+            a.settings = For(profile);
+            a.shellsLeft = a.settings.shells;
             a.BuildMarker();
         }
 
@@ -66,7 +86,7 @@ namespace LineOfFire.Abilities
                 return;
             }
             shellsLeft--;
-            timer = ShellInterval;
+            timer = settings.interval;
             FireShell();
             if (shellsLeft == 0) timer = 1f; // маркер чуть задерживается после последнего снаряда
         }
@@ -78,21 +98,21 @@ namespace LineOfFire.Abilities
             {
                 // Случайность симуляции — из SimRandom, как вся стрельба.
                 float angle = SimRandom.Value() * Mathf.PI * 2f;
-                float dist = Mathf.Sqrt(SimRandom.Value()) * radius;
+                float dist = Mathf.Sqrt(SimRandom.Value()) * radius * settings.scatter;
                 offset = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * dist;
             }
             else
             {
-                offset = Random.insideUnitCircle * radius;
+                offset = Random.insideUnitCircle * radius * settings.scatter;
             }
             Vector3 point = transform.position + new Vector3(offset.x, 0f, offset.y);
             Explosion.Spawn(point + Vector3.up, 7f);
-            if (simulate) ApplyDamage(point);
+            if (simulate) ApplyDamage(point, settings);
         }
 
         static readonly List<Unit> victims = new List<Unit>();
 
-        static void ApplyDamage(Vector3 point)
+        static void ApplyDamage(Vector3 point, Settings st)
         {
             victims.Clear();
             foreach (Unit u in Unit.All)
@@ -100,7 +120,7 @@ namespace LineOfFire.Abilities
                 if (!u.IsTargetable || u.IsDrone) continue;
                 Vector3 d = u.transform.position - point;
                 d.y = 0f;
-                if (d.sqrMagnitude <= SuppressionRadius * SuppressionRadius) victims.Add(u);
+                if (d.sqrMagnitude <= st.suppressionRadius * st.suppressionRadius) victims.Add(u);
             }
 
             foreach (Unit u in victims)
@@ -109,11 +129,11 @@ namespace LineOfFire.Abilities
                 Vector3 d = u.transform.position - point;
                 d.y = 0f;
                 float dist = d.magnitude;
-                u.AddSuppression(50f * (1f - dist / SuppressionRadius), null);
-                if (dist > BlastRadius) continue;
+                u.AddSuppression(50f * (1f - dist / st.suppressionRadius), null);
+                if (dist > st.blast) continue;
 
-                float damage = ShellDamage * (1f - dist / BlastRadius * 0.6f);
-                if (u.IsArmored) damage *= ArmorFactor;
+                float damage = st.damage * (1f - dist / st.blast * 0.6f);
+                if (u.IsArmored) damage *= st.armorFactor;
                 // Снаряд падает сверху: окоп спасает лучше, чем стенка или мешки.
                 float cover = CoverObject.GetProtection(u, point + Vector3.up * 30f);
                 damage *= 1f - cover * 0.6f;

@@ -236,7 +236,7 @@ namespace LineOfFire.Commands
 
         static bool Execute(BuildCommand command)
         {
-            UnitDefinition def = UnitCatalog.Get(command.Key);
+            UnitDefinition def = UnitCatalog.ForPlayer(command.PlayerId, command.Key);
             if (def == null || !def.isStructure) return false;
             if (!BuildPlacement.IsValid(command.PlayerId, def, command.Position, command.Yaw)) return false;
             if (!PlayerEconomy.TrySpend(command.PlayerId, def)) return false;

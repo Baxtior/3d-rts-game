@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using LineOfFire.AI;
 using LineOfFire.Network;
 using LineOfFire.UI;
+using LineOfFire.Units;
 using UnityEngine;
 
 namespace LineOfFire.Bootstrap
@@ -138,7 +139,7 @@ namespace LineOfFire.Bootstrap
             }
 
             // Размеры — в виртуальных единицах (см. UIScale), в пиксели их переводят R() и Px().
-            const float w = 520, h = 440;
+            const float w = 560, h = 560;
             var area = new Rect((UIScale.Width - w) / 2f, (UIScale.Height - h) / 2f, w, h);
             GUI.Box(UIScale.R(area), GUIContent.none);
             GUILayout.BeginArea(UIScale.R(area.x + 20, area.y + 16, w - 40, h - 32));
@@ -177,6 +178,19 @@ namespace LineOfFire.Bootstrap
 
         void DrawMainMenu()
         {
+            // Выбор фракции: у каждой своя игра (см. FactionRoster).
+            Faction mine = TestBattleBootstrap.HostFaction;
+            GUILayout.Label("Твоя фракция", text);
+            GUILayout.BeginHorizontal();
+            foreach (Faction f in new[] { Faction.Aegis, Faction.Monolith })
+            {
+                string label = (f == mine ? "● " : "") + "«" + FactionRoster.Name(f) + "»";
+                if (GUILayout.Button(label, button, GUILayout.Height(UIScale.Px(34)))) TestBattleBootstrap.HostFaction = f;
+            }
+            GUILayout.EndHorizontal();
+            GUILayout.Label(FactionRoster.Motto(mine), text);
+            GUILayout.Space(UIScale.Px(10));
+
             GUILayout.Label("Бой против ИИ", text);
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Лёгкий", button, GUILayout.Height(UIScale.Px(36)))) StartOffline(AiDifficulty.Easy);
@@ -186,14 +200,14 @@ namespace LineOfFire.Bootstrap
 
             GUILayout.Space(UIScale.Px(18));
             GUILayout.Label("Бой 1 на 1 по локальной сети", text);
-            if (GUILayout.Button("Создать игру (ты — «Эгида», юг)", button, GUILayout.Height(UIScale.Px(36)))) StartHosting();
+            if (GUILayout.Button($"Создать игру (ты — «{FactionRoster.Name(mine)}», юг)", button, GUILayout.Height(UIScale.Px(36)))) StartHosting();
 
             GUILayout.Space(UIScale.Px(6));
             GUILayout.BeginHorizontal();
             GUILayout.Label("IP хоста:", text, GUILayout.Width(UIScale.Px(80)));
             ip = GUILayout.TextField(ip, field, GUILayout.Height(UIScale.Px(30)));
             GUILayout.EndHorizontal();
-            if (GUILayout.Button("Подключиться (ты — «Монолит», север)", button, GUILayout.Height(UIScale.Px(36)))) StartConnecting();
+            if (GUILayout.Button("Подключиться (фракцию выбирает хост, ты — другая, север)", button, GUILayout.Height(UIScale.Px(36)))) StartConnecting();
         }
 
         void StartOffline(AiDifficulty level)

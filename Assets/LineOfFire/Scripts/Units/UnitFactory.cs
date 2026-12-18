@@ -18,6 +18,7 @@ namespace LineOfFire.Units
         public static Unit Create(UnitDefinition def, Faction faction, int owner, Vector3 position, Vector3 facing,
                                   bool underConstruction = false)
         {
+            FactionRoster.Apply(def, faction);
             Color color = PlayerColors.For(owner);
             facing.y = 0f;
             if (facing.sqrMagnitude < 0.01f) facing = Vector3.forward;
@@ -102,7 +103,7 @@ namespace LineOfFire.Units
 
         public static Unit Create(string key, Faction faction, int owner, Vector3 position, Vector3 facing,
                                   bool underConstruction = false) =>
-            Create(UnitCatalog.Get(key), faction, owner, position, facing, underConstruction);
+            Create(UnitCatalog.Get(key, faction), faction, owner, position, facing, underConstruction);
 
         static void OnStructureConstructed(Unit structure)
         {

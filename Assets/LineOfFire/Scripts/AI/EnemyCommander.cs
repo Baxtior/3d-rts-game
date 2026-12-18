@@ -244,14 +244,14 @@ namespace LineOfFire.AI
             // 2. Казарма — в первую очередь.
             if (barracks == null)
             {
-                if (CanBuildNow("barracks") && stock.Supply >= UnitCatalog.Get("barracks").costSupply)
+                if (CanBuildNow("barracks") && stock.Supply >= UnitCatalog.ForPlayer(playerId, "barracks").costSupply)
                     TryBuild(hq, "barracks");
                 return;
             }
 
             // 3. Завод — когда казарма готова и бой идёт пару минут.
             if (factory == null && barracks.IsConstructed && elapsed > 120f && CanBuildNow("factory") &&
-                stock.Supply >= UnitCatalog.Get("factory").costSupply + 100)
+                stock.Supply >= UnitCatalog.ForPlayer(playerId, "factory").costSupply + 100)
                 TryBuild(hq, "factory");
 
             SetRally(hq, barracks);
@@ -262,9 +262,13 @@ namespace LineOfFire.AI
             {
                 var fq = factory.GetComponent<ProductionQueue>();
                 int vehicles = CountOwn(u => u.Definition.isVehicle && !u.Definition.isTruck);
-                int tanks = CountOwn(u => u.Definition.key == "tank");
-                string key = tanks == 0 ? "tank" : "apc";
-                UnitDefinition vehicle = UnitCatalog.Get(key);
+                Faction faction = FactionRoster.Of(playerId);
+                string key;
+                if (FactionRoster.Has(faction, "tank"))
+                    key = CountOwn(u => u.Definition.key == "tank") == 0 ? "tank" : "apc";
+                else // «Эгида»: танков нет — БТР и станция РЭБ против чужих дронов
+                    key = CountOwn(u => u.Definition.key == "ew") == 0 && vehicles >= 1 ? "ew" : "apc";
+                UnitDefinition vehicle = UnitCatalog.ForPlayer(playerId, key);
                 if (fq != null && fq.Queue.Count == 0 && vehicles < 3 && ArmySize() < settings.ArmyCap &&
                     stock.Fuel >= vehicle.costFuel && stock.Supply >= vehicle.costSupply + 120)
                     CommandBus.Issue(new ProduceCommand(playerId, factory.Id, key));
@@ -277,7 +281,8 @@ namespace LineOfFire.AI
                 if (bq != null && bq.Queue.Count < 2 && ArmySize() + bq.Queue.Count < settings.ArmyCap)
                 {
                     // Увидели вражескую технику — добавляем пару FPV-дронов: они сами найдут её и взорвут.
-                    if (EnemyArmorSpotted() && CountOwn(u => u.Definition.key == "fpv") + QueuedCount(barracks, "fpv") < 2)
+                    bool hasFpv = FactionRoster.Has(FactionRoster.Of(playerId), "fpv");
+                    if (hasFpv && EnemyArmorSpotted() && CountOwn(u => u.Definition.key == "fpv") + QueuedCount(barracks, "fpv") < 2)
                     {
                         CommandBus.Issue(new ProduceCommand(playerId, barracks.Id, "fpv"));
                     }
@@ -296,7 +301,12 @@ namespace LineOfFire.AI
         /// </summary>
         void TryArtillery()
         {
+            // У каждой фракции свой удар: «Монолит» — артудар (или огневой вал), «Эгида» — высокоточный.
             var type = global::LineOfFire.Abilities.AbilityType.Artillery;
+            if (global::LineOfFire.Abilities.GeneralAbilities.CanUse(playerId, global::LineOfFire.Abilities.AbilityType.Barrage))
+                type = global::LineOfFire.Abilities.AbilityType.Barrage;
+            else if (!global::LineOfFire.Abilities.GeneralAbilities.CanUse(playerId, type))
+                type = global::LineOfFire.Abilities.AbilityType.Precision;
             if (!global::LineOfFire.Abilities.GeneralAbilities.CanUse(playerId, type)) return;
             float radius = global::LineOfFire.Abilities.AbilityCatalog.Get(type).radius;
             float r2 = radius * radius;
@@ -308,7 +318,13 @@ namespace LineOfFire.AI
                     visible.Add(u);
 
             Unit best = null;
-            int bestCount = 3;
+            int bestCount = type == global::LineOfFire.Abilities.AbilityType.Barrage ? 6 : 3;
+            if (type == global::LineOfFire.Abilities.AbilityType.Precision)
+            {
+                // Высокоточный удар — по технике: две ракеты в крышу.
+                best = visible.Find(u => u.Definition.isVehicle);
+                visible.Clear();
+            }
             foreach (Unit c in visible)
             {
                 int n = 0;
@@ -414,7 +430,7 @@ namespace LineOfFire.AI
         /// <summary>Ищет свободное место вокруг штаба: кольцами от 25 до 65 м, сначала в сторону своего тыла.</summary>
         bool TryBuild(Unit hq, string key)
         {
-            UnitDefinition def = UnitCatalog.Get(key);
+            UnitDefinition def = UnitCatalog.ForPlayer(playerId, key);
             // Казарма и завод — на своём месте в базе штаба.
             if (BaseSlots.HasSlot(key))
                 return BaseSlots.TryGet(hq.transform.position, key, out BaseSlots.Slot slot) &&

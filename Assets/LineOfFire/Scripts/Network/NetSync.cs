@@ -12,7 +12,7 @@ namespace LineOfFire.Network
     /// <summary>Версия сетевого протокола: у хоста и клиента должна совпадать.</summary>
     public static class NetProtocolInfo
     {
-        public const int Version = 7;
+        public const int Version = 8;
     }
 
     /// <summary>Формат данных, общий для хоста и клиента.</summary>
@@ -264,7 +264,7 @@ namespace LineOfFire.Network
             float yaw = r.ReadSingle();
 
             if (Unit.TryGet(id, out _)) return;
-            UnitDefinition def = UnitCatalog.Get(key);
+            UnitDefinition def = UnitCatalog.Get(key, faction);
             if (def == null)
             {
                 Debug.LogWarning($"[Net] Неизвестный юнит '{key}'");

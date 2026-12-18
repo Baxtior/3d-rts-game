@@ -40,6 +40,10 @@ namespace LineOfFire.Units
         public bool isArmored;
         [Tooltip("Медик: поднимает раненых своей стороны")] public bool isMedic;
         [Tooltip("Инженер: роет окопы")] public bool isEngineer;
+        [Tooltip("Скорость работы инженера (рытьё окопа), 1 — обычная")] public float workRate = 1f;
+        [Tooltip("Доля входящего урона: 0.8 — бронежилет снимает 20%")] public float damageTaken = 1f;
+        /// <summary>Фракционные правки уже применены (см. FactionRoster).</summary>
+        [System.NonSerialized] public bool factionApplied;
         [Tooltip("Сколько пехотинцев везёт (0 — не транспорт)")] public int transportCapacity;
         [Tooltip("Дрон: летает над картой, сбить его может только оружие ПВО")] public bool isDrone;
         [Tooltip("Вертолёт: летает как дрон, но РЭБ его не глушит")] public bool isHelicopter;
@@ -83,6 +87,18 @@ namespace LineOfFire.Units
               "heli", "hq", "barracks", "factory" };
 
         /// <summary>Новое описание по ключу (каждый вызов — новый объект).</summary>
+        /// <summary>Описание юнита в версии фракции: свой состав, цены и сильные стороны.</summary>
+        public static UnitDefinition Get(string key, Faction faction)
+        {
+            UnitDefinition def = Get(key);
+            if (def != null) FactionRoster.Apply(def, faction);
+            return def;
+        }
+
+        /// <summary>Описание юнита в версии фракции этого игрока.</summary>
+        public static UnitDefinition ForPlayer(int playerId, string key) =>
+            Get(key, FactionRoster.Of(playerId));
+
         public static UnitDefinition Get(string key)
         {
             switch (key)

@@ -192,7 +192,7 @@ namespace LineOfFire.UI
             {
                 foreach (string key in def.produces)
                 {
-                    UnitDefinition ud = UnitCatalog.Get(key);
+                    UnitDefinition ud = UnitCatalog.ForPlayer(localPlayerId, key);
                     if (ud == null) continue;
                     // Если нанять нельзя, на кнопке сразу видно почему.
                     string blocked = WhyCannotHire(ud, queue);
@@ -212,7 +212,7 @@ namespace LineOfFire.UI
             {
                 foreach (string key in def.builds)
                 {
-                    UnitDefinition bd = UnitCatalog.Get(key);
+                    UnitDefinition bd = UnitCatalog.ForPlayer(localPlayerId, key);
                     if (bd == null) continue;
                     GUI.enabled = PlayerEconomy.CanAfford(localPlayerId, bd);
                     if (GUI.Button(UIScale.R(new Rect(x, y, bw, bh)), $"Построить: {bd.displayName}\n{Cost(bd)}", button))
@@ -230,7 +230,7 @@ namespace LineOfFire.UI
                 float qx = r.x + 80;
                 for (int i = 0; i < queue.Queue.Count; i++)
                 {
-                    UnitDefinition qd = UnitCatalog.Get(queue.Queue[i]);
+                    UnitDefinition qd = UnitCatalog.ForPlayer(localPlayerId, queue.Queue[i]);
                     string text = qd != null ? qd.displayName : queue.Queue[i];
                     if (i == 0) text += $" {Mathf.FloorToInt(queue.Progress * 100f)}%";
                     if (GUI.Button(UIScale.R(new Rect(qx, qy, 96, 24)), text, button))

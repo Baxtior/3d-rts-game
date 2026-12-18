@@ -215,7 +215,7 @@ namespace LineOfFire.Units
             if (d.magnitude <= 1.6f)
             {
                 self.Stop();
-                digTarget.AddWork(dt);
+                digTarget.AddWork(dt * self.Definition.workRate);
                 return;
             }
 

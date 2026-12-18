@@ -23,7 +23,7 @@ namespace LineOfFire.Network
                 big.normal.textColor = new Color(1f, 0.6f, 0.4f);
             }
 
-            string role = NetSession.IsHost ? "хост («Эгида»)" : "клиент («Монолит»)";
+            string role = (NetSession.IsHost ? "хост" : "клиент") + $" («{LineOfFire.Units.FactionRoster.Name(LineOfFire.Units.FactionRoster.Of(NetSession.LocalPlayerId))}»)";
             UIScale.Label(UIScale.R(new Rect(0, 74, UIScale.Width, 22)), $"Сетевая игра: ты — {role}, второй игрок {conn.RemoteAddress}", style);
 
             if (!conn.IsConnected)

@@ -77,7 +77,7 @@ namespace LineOfFire.Base
         public static void Begin(string key)
         {
             if (instance == null) return;
-            UnitDefinition def = UnitCatalog.Get(key);
+            UnitDefinition def = UnitCatalog.ForPlayer(instance.playerId, key);
             if (def == null || !def.isStructure) return;
             instance.StartPlacing(def);
         }

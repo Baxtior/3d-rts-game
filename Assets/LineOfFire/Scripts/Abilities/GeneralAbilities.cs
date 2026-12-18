@@ -8,7 +8,9 @@ namespace LineOfFire.Abilities
     {
         Recon = 0,
         Smoke = 1,
-        Artillery = 2
+        Artillery = 2,
+        Precision = 3,  // «Эгида»: высокоточный удар по одной цели
+        Barrage = 4     // «Монолит»: огневой вал по большой площади
     }
 
     /// <summary>Описание способности генерала.</summary>
@@ -31,7 +33,7 @@ namespace LineOfFire.Abilities
             {
                 type = AbilityType.Recon, displayName = "Разведка с воздуха",
                 description = "Открывает круг 40 м на 15 с: видно всех, даже за домами.",
-                cost = 1, cooldown = 45f, radius = 40f, duration = 15f
+                cost = 1, cooldown = 45f, radius = 50f, duration = 20f
             },
             new AbilityDefinition
             {
@@ -44,10 +46,37 @@ namespace LineOfFire.Abilities
                 type = AbilityType.Artillery, displayName = "Артудар",
                 description = "Через 3 с — 8 снарядов по кругу 14 м. Бьёт и по своим!",
                 cost = 3, cooldown = 120f, radius = 14f, duration = 3f
+            },
+            new AbilityDefinition
+            {
+                type = AbilityType.Precision, displayName = "Высокоточный удар",
+                description = "Через 2 с — две управляемые ракеты точно в точку. Убивает танк.",
+                cost = 2, cooldown = 75f, radius = 4f, duration = 2f
+            },
+            new AbilityDefinition
+            {
+                type = AbilityType.Barrage, displayName = "Огневой вал",
+                description = "Через 5 с — 22 снаряда по кругу 28 м. Стирает оборону, бьёт и по своим!",
+                cost = 5, cooldown = 210f, radius = 28f, duration = 5f
             }
         };
 
+        public const int TypeCount = 5;
+
         public static AbilityDefinition Get(AbilityType type) => All[(int)type];
+
+        static readonly AbilityDefinition[] aegis = { All[0], All[1], All[3] };
+        static readonly AbilityDefinition[] monolith = { All[1], All[2], All[4] };
+
+        /// <summary>Три способности генерала этой фракции (F1–F3).</summary>
+        public static AbilityDefinition[] ForFaction(Faction f) => f == Faction.Aegis ? aegis : monolith;
+
+        public static bool Has(Faction f, AbilityType type)
+        {
+            foreach (AbilityDefinition d in ForFaction(f))
+                if (d.type == type) return true;
+            return false;
+        }
     }
 
     /// <summary>
@@ -64,7 +93,7 @@ namespace LineOfFire.Abilities
         public const float PointsPerSecond = 1f / 60f;
 
         static readonly float[] points = new float[Players];
-        static readonly float[,] cooldowns = new float[Players, 3];
+        static readonly float[,] cooldowns = new float[Players, AbilityCatalog.TypeCount];
 
         /// <summary>Способность сработала (игрок, тип, точка) — хост пересылает это клиенту.</summary>
         public static event Action<int, AbilityType, Vector3> Activated;
@@ -81,7 +110,7 @@ namespace LineOfFire.Abilities
             for (int p = 0; p < Players; p++)
             {
                 points[p] = StartPoints;
-                for (int t = 0; t < 3; t++) cooldowns[p, t] = 0f;
+                for (int t = 0; t < AbilityCatalog.TypeCount; t++) cooldowns[p, t] = 0f;
             }
         }
 
@@ -95,6 +124,7 @@ namespace LineOfFire.Abilities
         public static bool CanUse(int player, AbilityType type)
         {
             if (!ValidPlayer(player)) return false;
+            if (!AbilityCatalog.Has(FactionRoster.Of(player), type)) return false;
             AbilityDefinition def = AbilityCatalog.Get(type);
             return cooldowns[player, (int)type] <= 0f && points[player] >= def.cost;
         }
@@ -128,7 +158,13 @@ namespace LineOfFire.Abilities
                     SmokeCloud.Spawn(position, def.radius, def.duration);
                     break;
                 case AbilityType.Artillery:
-                    ArtilleryStrike.Spawn(owner, position, def.radius, def.duration, simulate);
+                    ArtilleryStrike.Spawn(owner, position, def.radius, def.duration, simulate, ArtilleryStrike.Profile.Standard);
+                    break;
+                case AbilityType.Precision:
+                    ArtilleryStrike.Spawn(owner, position, def.radius, def.duration, simulate, ArtilleryStrike.Profile.Precision);
+                    break;
+                case AbilityType.Barrage:
+                    ArtilleryStrike.Spawn(owner, position, def.radius, def.duration, simulate, ArtilleryStrike.Profile.Barrage);
                     break;
             }
         }
@@ -137,7 +173,7 @@ namespace LineOfFire.Abilities
         {
             for (int p = 0; p < Players; p++)
             {
-                for (int t = 0; t < 3; t++)
+                for (int t = 0; t < AbilityCatalog.TypeCount; t++)
                     if (cooldowns[p, t] > 0f) cooldowns[p, t] = Mathf.Max(0f, cooldowns[p, t] - dt);
                 if (simulating) points[p] = Mathf.Min(MaxPoints, points[p] + PointsPerSecond * dt);
             }
@@ -158,7 +194,7 @@ namespace LineOfFire.Abilities
             for (int p = 0; p < Players; p++)
             {
                 w.Write(points[p]);
-                for (int t = 0; t < 3; t++) w.Write(cooldowns[p, t]);
+                for (int t = 0; t < AbilityCatalog.TypeCount; t++) w.Write(cooldowns[p, t]);
             }
         }
 
@@ -167,7 +203,7 @@ namespace LineOfFire.Abilities
             for (int p = 0; p < Players; p++)
             {
                 points[p] = r.ReadSingle();
-                for (int t = 0; t < 3; t++) cooldowns[p, t] = r.ReadSingle();
+                for (int t = 0; t < AbilityCatalog.TypeCount; t++) cooldowns[p, t] = r.ReadSingle();
             }
         }
     }
