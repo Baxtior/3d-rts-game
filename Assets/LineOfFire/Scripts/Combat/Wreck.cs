@@ -34,5 +34,33 @@ namespace LineOfFire.Combat
             Physics.SyncTransforms();
             CoverPoints.Add(cover);
         }
+
+        static readonly Color RuinsColor = new Color(0.28f, 0.26f, 0.24f);
+
+        /// <summary>
+        /// Развалины уничтоженной постройки: низкая груда обломков на её месте.
+        /// Видно, что здание разрушено; за обломками можно укрыться; на этом месте нельзя строить, пока их не уберут.
+        /// </summary>
+        public static void SpawnRuins(Unit structure)
+        {
+            Vector3 size = structure.Definition.footprint;
+            var ruinSize = new Vector3(size.x * 0.9f, 1.3f, size.z * 0.9f);
+            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = $"Ruins_{structure.DisplayName}";
+            go.transform.position = structure.transform.position + Vector3.up * (ruinSize.y / 2f);
+            go.transform.rotation = structure.transform.rotation;
+            go.transform.localScale = ruinSize;
+            go.GetComponent<Renderer>().sharedMaterial = Materials.Get(RuinsColor);
+
+            var obstacle = go.AddComponent<NavMeshObstacle>();
+            obstacle.shape = NavMeshObstacleShape.Box;
+            obstacle.size = Vector3.one;
+            obstacle.carving = true;
+
+            var cover = go.AddComponent<CoverObject>();
+            cover.SetType(CoverType.Heavy);
+            Physics.SyncTransforms();
+            CoverPoints.Add(cover);
+        }
     }
 }

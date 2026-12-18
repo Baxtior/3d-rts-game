@@ -62,6 +62,10 @@ namespace LineOfFire.AI
             public float RetreatFraction;
             public float IncomeBonus;
             public int Trucks;
+            /// <summary>Сколько ждать, прежде чем отстраивать разрушенное здание, с.</summary>
+            public float RebuildDelay;
+            /// <summary>Предел армии (без грузовиков): больше не нанимает.</summary>
+            public int ArmyCap;
         }
 
         // Порядок найма пехоты: в основном стрелки, плюс пулемёты, гранатомёты и медики.
@@ -89,6 +93,10 @@ namespace LineOfFire.AI
         readonly List<int> pool = new List<int>();
         readonly List<Squad> squads = new List<Squad>();
         readonly HashSet<int> rallySet = new HashSet<int>();
+        // Когда здание этого типа было потеряно (по ключу). Отстраиваем не сразу.
+        readonly Dictionary<string, float> lostAt = new Dictionary<string, float>();
+        readonly Dictionary<string, bool> hadStructure = new Dictionary<string, bool>();
+        bool baseUnderAttack;
 
         public AiDifficulty Difficulty => difficulty;
 
@@ -113,19 +121,19 @@ namespace LineOfFire.AI
                     return new Settings
                     {
                         ThinkInterval = 4f, FirstWaveDelay = 300f, FirstWaveSize = 4, MaxWaveSize = 8,
-                        RetreatFraction = 0.5f, IncomeBonus = 0f, Trucks = 1
+                        RetreatFraction = 0.5f, IncomeBonus = 0f, Trucks = 1, RebuildDelay = 150f, ArmyCap = 18
                     };
                 case AiDifficulty.Hard:
                     return new Settings
                     {
                         ThinkInterval = 2f, FirstWaveDelay = 120f, FirstWaveSize = 7, MaxWaveSize = 14,
-                        RetreatFraction = 0.3f, IncomeBonus = 0.3f, Trucks = 2
+                        RetreatFraction = 0.3f, IncomeBonus = 0.3f, Trucks = 2, RebuildDelay = 60f, ArmyCap = 40
                     };
                 default:
                     return new Settings
                     {
                         ThinkInterval = 3f, FirstWaveDelay = 200f, FirstWaveSize = 5, MaxWaveSize = 11,
-                        RetreatFraction = 0.4f, IncomeBonus = 0f, Trucks = 1
+                        RetreatFraction = 0.4f, IncomeBonus = 0f, Trucks = 1, RebuildDelay = 90f, ArmyCap = 28
                     };
             }
         }
@@ -153,6 +161,7 @@ namespace LineOfFire.AI
             }
 
             ApplyIncomeBonus();
+            baseUnderAttack = FindThreat(hq) != null;
             ManageEconomy(hq);
 
             if (TryDefend(hq)) return;
@@ -228,8 +237,8 @@ namespace LineOfFire.AI
         {
             PlayerEconomy.Stock stock = PlayerEconomy.Get(playerId);
 
-            Unit barracks = FindOwnStructure("barracks");
-            Unit factory = FindOwnStructure("factory");
+            Unit barracks = TrackStructure("barracks");
+            Unit factory = TrackStructure("factory");
 
             // 1. Грузовики за топливом.
             if (CountOwn(u => u.Definition.isTruck) + QueuedCount(hq, "truck") < settings.Trucks)
@@ -238,13 +247,13 @@ namespace LineOfFire.AI
             // 2. Казарма — в первую очередь.
             if (barracks == null)
             {
-                if (stock.Supply >= UnitCatalog.Get("barracks").costSupply) TryBuild(hq, "barracks");
-                Status = "строит казарму";
+                if (CanBuildNow("barracks") && stock.Supply >= UnitCatalog.Get("barracks").costSupply)
+                    TryBuild(hq, "barracks");
                 return;
             }
 
             // 3. Завод — когда казарма готова и бой идёт пару минут.
-            if (factory == null && barracks.IsConstructed && elapsed > 120f &&
+            if (factory == null && barracks.IsConstructed && elapsed > 120f && CanBuildNow("factory") &&
                 stock.Supply >= UnitCatalog.Get("factory").costSupply + 100)
                 TryBuild(hq, "factory");
 
@@ -257,7 +266,7 @@ namespace LineOfFire.AI
                 var fq = factory.GetComponent<ProductionQueue>();
                 int vehicles = CountOwn(u => u.Definition.isVehicle && !u.Definition.isTruck);
                 UnitDefinition apc = UnitCatalog.Get("apc");
-                if (fq != null && fq.Queue.Count == 0 && vehicles < 2 &&
+                if (fq != null && fq.Queue.Count == 0 && vehicles < 2 && ArmySize() < settings.ArmyCap &&
                     stock.Fuel >= apc.costFuel && stock.Supply >= apc.costSupply + 120)
                     CommandBus.Issue(new ProduceCommand(playerId, factory.Id, "apc"));
             }
@@ -266,13 +275,35 @@ namespace LineOfFire.AI
             if (barracks.IsConstructed)
             {
                 var bq = barracks.GetComponent<ProductionQueue>();
-                if (bq != null && bq.Queue.Count < 2)
+                if (bq != null && bq.Queue.Count < 2 && ArmySize() + bq.Queue.Count < settings.ArmyCap)
                 {
                     string key = InfantryCycle[cycleIndex % InfantryCycle.Length];
                     if (CommandBus.Issue(new ProduceCommand(playerId, barracks.Id, key))) cycleIndex++;
                 }
             }
         }
+
+        /// <summary>Находит своё здание и запоминает момент, когда оно было разрушено.</summary>
+        Unit TrackStructure(string key)
+        {
+            Unit u = FindOwnStructure(key);
+            hadStructure.TryGetValue(key, out bool had);
+            if (u == null && had) lostAt[key] = elapsed;
+            hadStructure[key] = u != null;
+            return u;
+        }
+
+        /// <summary>
+        /// Строить можно, если база не под атакой и после потери такого здания прошла пауза.
+        /// Иначе разрушенная казарма тут же вырастала бы снова.
+        /// </summary>
+        bool CanBuildNow(string key)
+        {
+            if (baseUnderAttack) return false;
+            return !lostAt.TryGetValue(key, out float t) || elapsed - t >= settings.RebuildDelay;
+        }
+
+        int ArmySize() => CountOwn(u => !u.IsStructure && !u.Definition.isTruck);
 
         Unit FindOwnStructure(string key)
         {
@@ -345,7 +376,8 @@ namespace LineOfFire.AI
         // ---------- Оборона ----------
 
         /// <summary>Враг у базы — бросаем на него резерв и ближние отряды.</summary>
-        bool TryDefend(Unit hq)
+        /// <summary>Ближайший видимый вооружённый враг у штаба (или null).</summary>
+        Unit FindThreat(Unit hq)
         {
             Unit threat = null;
             float best = DefenseRadius * DefenseRadius;
@@ -360,6 +392,12 @@ namespace LineOfFire.AI
                     threat = u;
                 }
             }
+            return threat;
+        }
+
+        bool TryDefend(Unit hq)
+        {
+            Unit threat = FindThreat(hq);
             if (threat == null)
             {
                 // Угроза миновала: защитники возвращаются в резерв.

@@ -384,6 +384,7 @@ namespace LineOfFire.Units
             if (container != null) container.Exit(this, transform.position);
             if (transport != null) transport.EjectAll(LastAttacker);
             if (definition.isVehicle) global::LineOfFire.Combat.Wreck.Spawn(this);
+            else if (IsStructure) global::LineOfFire.Combat.Wreck.SpawnRuins(this);
             Died?.Invoke(this);
             Destroy(gameObject);
         }
@@ -428,6 +429,7 @@ namespace LineOfFire.Units
             IsWounded = false;
             if (container != null) container.Exit(this, transform.position);
             if (definition.isVehicle) global::LineOfFire.Combat.Wreck.Spawn(this);
+            else if (IsStructure) global::LineOfFire.Combat.Wreck.SpawnRuins(this);
             Died?.Invoke(this);
             Destroy(gameObject);
         }
