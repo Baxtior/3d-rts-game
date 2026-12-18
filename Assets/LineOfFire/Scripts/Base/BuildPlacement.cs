@@ -90,6 +90,14 @@ namespace LineOfFire.Base
         void StartPlacing(UnitDefinition def)
         {
             Stop();
+            // У казармы и завода своё место внутри базы: закладываем сразу туда, без призрака.
+            if (BaseSlots.HasSlot(def.key))
+            {
+                if (BaseSlots.TryGetForPlayer(playerId, def.key, out BaseSlots.Slot slot))
+                    CommandBus.Issue(new BuildCommand(playerId, def.key, slot.position, slot.yaw));
+                endedFrame = Time.frameCount;
+                return;
+            }
             pending = def;
             CreateGhost(def.footprint);
         }
@@ -176,15 +184,27 @@ namespace LineOfFire.Base
             flat.y = 0f;
             if (flat.magnitude > MaxDistanceFromHq) return false;
 
+            // Казарма и завод — только на своём месте в базе штаба, там место подогнано впритык.
+            float margin = 1f;
+            if (BaseSlots.HasSlot(def.key))
+            {
+                if (!BaseSlots.TryGet(hq.transform.position, def.key, out BaseSlots.Slot slot) || !BaseSlots.Matches(slot, pos))
+                    return false;
+                margin = 0.05f;
+            }
+
             // Место должно быть свободно: никаких домов, укрытий, юнитов. Земля не считается.
-            Vector3 half = def.footprint * 0.5f + new Vector3(1f, 0f, 1f);
+            Vector3 half = def.footprint * 0.5f + new Vector3(margin, 0f, margin);
             half.y = def.footprint.y * 0.5f;
             Vector3 center = pos + Vector3.up * (half.y + 0.2f);
             Collider[] hits = Physics.OverlapBox(center, half, Quaternion.Euler(0f, yawDegrees, 0f));
             foreach (Collider c in hits)
             {
                 if (c.isTrigger) continue;
-                if (c.GetComponentInParent<Unit>() != null) return false;
+                Unit other = c.GetComponentInParent<Unit>();
+                // Пехота в базе сама разойдётся, стройку она не блокирует; постройки и техника — блокируют.
+                if (other != null && (margin > 0.5f || !other.IsInfantry)) return false;
+                if (other != null) continue;
                 if (c.bounds.max.y > 0.3f) return false;
             }
 

@@ -372,7 +372,7 @@ namespace LineOfFire.Units
             maxHealth = 1200f,
             sightRange = 35f,
             eyeHeight = 4f,
-            footprint = new Vector3(12f, 4.5f, 8f),
+            footprint = new Vector3(8.5f, 3f, 6f), // место в базе штаба 8,8 x 6,9 м
             produces = new[] { "rifleman", "mg", "at", "medic", "engineer", "fpv" },
             weapon = NoWeapon
         };
@@ -387,7 +387,7 @@ namespace LineOfFire.Units
             maxHealth = 1500f,
             sightRange = 35f,
             eyeHeight = 6f,
-            footprint = new Vector3(10.5f, 4f, 9.5f), // гараж из набора военной базы в реальном размере
+            footprint = new Vector3(10.3f, 4f, 9.3f), // гараж из набора военной базы в реальном размере
             produces = new[] { "apc", "tank", "ew" },
             weapon = NoWeapon
         };

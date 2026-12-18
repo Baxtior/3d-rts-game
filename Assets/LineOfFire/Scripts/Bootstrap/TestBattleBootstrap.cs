@@ -134,7 +134,10 @@ namespace LineOfFire.Bootstrap
                 north && monolithName != null ? Renamed(def, monolithName) : def;
 
             UnitFactory.Create("hq", faction, owner, P(MapBuilder.SouthHq), forward);
-            UnitFactory.Create("barracks", faction, owner, P(MapBuilder.SouthBarracks), forward);
+            // Казарма — на своём месте внутри базы штаба.
+            if (LineOfFire.Base.BaseSlots.TryGet(P(MapBuilder.SouthHq), "barracks", out var barracksSlot))
+                UnitFactory.Create("barracks", faction, owner, barracksSlot.position,
+                                   Quaternion.Euler(0f, barracksSlot.yaw, 0f) * Vector3.forward);
             UnitFactory.Create("truck", faction, owner, P(MapBuilder.SouthTruck), north ? Vector3.left : Vector3.right);
 
             Vector3 army = MapBuilder.SouthArmy;

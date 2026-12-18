@@ -415,6 +415,10 @@ namespace LineOfFire.AI
         bool TryBuild(Unit hq, string key)
         {
             UnitDefinition def = UnitCatalog.Get(key);
+            // Казарма и завод — на своём месте в базе штаба.
+            if (BaseSlots.HasSlot(key))
+                return BaseSlots.TryGet(hq.transform.position, key, out BaseSlots.Slot slot) &&
+                       CommandBus.Issue(new BuildCommand(playerId, key, slot.position, slot.yaw));
             Vector3 center = hq.transform.position;
             Vector3 back = center;
             back.y = 0f;

@@ -50,12 +50,30 @@ namespace LineOfFire.Bootstrap
                 hqPosition - rotation * new Vector3(hqBounds.center.x, hqBounds.min.y, hqBounds.center.z), rotation);
             model.transform.SetParent(root.transform, false); // локальная поза модели = её поза в мире до переноса
 
+            // Места казармы и завода: там, где в наборе стояли танк и гараж.
+            var slotAreas = new List<Bounds>();
+            RegisterSlot(model.transform, "Tank", "barracks", hqPosition, slotAreas);
+            RegisterSlot(model.transform, "Garage", "factory", hqPosition, slotAreas);
+
             foreach (string name in Skip)
             {
                 Transform t = Find(model.transform, name);
                 if (t == null) continue;
                 t.gameObject.SetActive(false);
                 Object.Destroy(t.gameObject);
+            }
+
+            // Бочки и ящики, стоявшие на этих местах, убираем: там встанут казарма и завод.
+            foreach (var r in model.GetComponentsInChildren<Renderer>(false))
+            {
+                Vector3 c = r.bounds.center;
+                foreach (Bounds area in slotAreas)
+                {
+                    if (Mathf.Abs(c.x - area.center.x) > area.extents.x || Mathf.Abs(c.z - area.center.z) > area.extents.z) continue;
+                    r.gameObject.SetActive(false);
+                    Object.Destroy(r.gameObject);
+                    break;
+                }
             }
 
             foreach (var anim in model.GetComponentsInChildren<Animation>(true)) Object.Destroy(anim);
@@ -75,6 +93,17 @@ namespace LineOfFire.Bootstrap
                 covers.Add(cover);
             }
             return root;
+        }
+
+        static void RegisterSlot(Transform model, string node, string key, Vector3 hqPosition, List<Bounds> areas)
+        {
+            Transform t = Find(model, node);
+            if (t == null) return;
+            Bounds b = RendererBounds(t);
+            areas.Add(b);
+            // Длинная сторона постройки (footprint.x) — вдоль длинной стороны места.
+            float yaw = b.size.x >= b.size.z ? 0f : 90f;
+            LineOfFire.Base.BaseSlots.Add(hqPosition, key, new Vector3(b.center.x, 0f, b.center.z), yaw);
         }
 
         static Transform Find(Transform root, string name)

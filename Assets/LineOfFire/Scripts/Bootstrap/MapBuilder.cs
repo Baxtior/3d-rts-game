@@ -41,7 +41,6 @@ namespace LineOfFire.Bootstrap
 
         // Базы и стартовые позиции (юг; север — зеркально).
         public static readonly Vector3 SouthHq = new Vector3(0f, 0f, -262f);
-        public static readonly Vector3 SouthBarracks = new Vector3(-38f, 0f, -252f);
         public static readonly Vector3 SouthTruck = new Vector3(22f, 0f, -246f);
         public static readonly Vector3 SouthArmy = new Vector3(0f, 0f, -212f);
 
@@ -321,6 +320,7 @@ namespace LineOfFire.Bootstrap
         /// <summary>Военная база вокруг штаба (набор Oxygen3D в реальном размере).</summary>
         void BuildBase(int side)
         {
+            if (side == 0) LineOfFire.Base.BaseSlots.Clear();
             Vector3 hq = S(side, SouthHq);
             Vector3 forward = side == 0 ? Vector3.forward : Vector3.back;
             GameObject compound = BaseCompound.Build(environment, hq, forward, covers);
