@@ -148,13 +148,13 @@ namespace LineOfFire.Bootstrap
         static Material roadMaterial;
         static bool roadMaterialLoaded;
 
-        /// <summary>Асфальт "Asphalt 02" (Poly Haven, CC0) на дорогах, тот же шейдер без повторов. Один на все дороги.</summary>
+        /// <summary>Гравий "Gravel Stones" (Poly Haven, CC0) на дорогах, тот же шейдер без повторов. Один на все дороги.</summary>
         static Material RoadMaterial()
         {
             if (!roadMaterialLoaded)
             {
                 roadMaterialLoaded = true;
-                roadMaterial = TexturedMaterial("Road", 4f, 11f, 0.1f);
+                roadMaterial = TexturedMaterial("Road", 2.5f, 7f, 0.12f);
             }
             return roadMaterial;
         }
