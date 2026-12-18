@@ -197,14 +197,10 @@ namespace LineOfFire.Units
             bool moving = speed > MovingThreshold;
             if (unit != null)
             {
-                switch (unit.SuppressionState)
-                {
-                    case SuppressionState.Suppressed:
-                        return State.Crawl;
-                    case SuppressionState.Pinned:
-                        if (!moving) return State.Crouch;
-                        break;
-                }
+                // Стойку выбирает мозг бойца (Unit.Stance); подавленный огнём всегда лежит.
+                if (unit.Stance == Stance.Prone) return State.Crawl;
+                if (!moving && (unit.Stance == Stance.Crouch || unit.SuppressionState == SuppressionState.Pinned))
+                    return State.Crouch;
                 if (!moving && brain != null && brain.InCover) return State.Crouch;
             }
             if (!moving) return State.Idle;

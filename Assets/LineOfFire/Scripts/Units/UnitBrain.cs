@@ -82,6 +82,10 @@ namespace LineOfFire.Units
         int coverReturns;
         readonly Dictionary<CoverPoint, float> badCover = new Dictionary<CoverPoint, float>();
 
+        /// <summary>Когда последний раз по бойцу стреляли или прижимали огнём.</summary>
+        float lastDangerTime = -100f;
+        const float DangerMemory = 4f;
+
         float dodgeCheckTimer;
         float dodgeTime;
         Activity activityBeforeDodge;
@@ -226,6 +230,8 @@ namespace LineOfFire.Units
                 return;
             }
 
+            if (self.IsInfantry) UpdateStance();
+
             if (self.IsInfantry)
             {
                 if (activity == Activity.Dodging)
@@ -335,6 +341,44 @@ namespace LineOfFire.Units
             float radius = self.Combat.ForcedTarget != null ? AttackCoverRadius
                          : underFire ? UnderFireCoverRadius : IdleCoverRadius;
             TrySeekCover(transform.position, radius);
+        }
+
+        // ---------- Стойка ----------
+
+        /// <summary>
+        /// Как боец держится: в укрытии — пригнувшись; под огнём в чистом поле — ложится;
+        /// перебегает под огнём пригнувшись; когда стрельба стихла — встаёт.
+        /// </summary>
+        void UpdateStance()
+        {
+            if (Time.time - self.LastAttackedTime < 3f || self.Suppression > 10f) lastDangerTime = Time.time;
+            bool danger = Time.time - lastDangerTime < DangerMemory;
+
+            Stance want;
+            switch (activity)
+            {
+                case Activity.InCover:
+                    want = Stance.Crouch;
+                    break;
+                case Activity.Dodging:
+                    want = Stance.Stand; // из-под машины — бегом
+                    break;
+                case Activity.MovingByOrder:
+                case Activity.MovingToCover:
+                case Activity.Entering:
+                case Activity.GoingToPatient:
+                    want = danger ? Stance.Crouch : Stance.Stand;
+                    break;
+                case Activity.Digging:
+                case Activity.Treating:
+                    want = danger ? Stance.Crouch : Stance.Stand;
+                    break;
+                default:
+                    // Стоит без укрытия: под огнём — на землю, пока не найдёт, куда переползти.
+                    want = danger && !self.Combat.IsChasing ? Stance.Prone : Stance.Stand;
+                    break;
+            }
+            self.Stance = want;
         }
 
         // ---------- Уход из-под техники ----------

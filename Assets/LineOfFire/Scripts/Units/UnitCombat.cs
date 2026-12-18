@@ -392,6 +392,7 @@ namespace LineOfFire.Units
             if (!target.IsInfantry) chance *= 1.6f; // технику и здания проще поразить
 
             chance *= 1f - CoverObject.GetProtection(target, self.EyePosition);
+            chance *= target.StanceHitFactor(distance);
             return Mathf.Clamp(chance, 0.02f, 0.95f);
         }
 

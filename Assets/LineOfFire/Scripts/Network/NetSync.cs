@@ -12,7 +12,7 @@ namespace LineOfFire.Network
     /// <summary>Версия сетевого протокола: у хоста и клиента должна совпадать.</summary>
     public static class NetProtocolInfo
     {
-        public const int Version = 6;
+        public const int Version = 7;
     }
 
     /// <summary>Формат данных, общий для хоста и клиента.</summary>
@@ -166,6 +166,7 @@ namespace LineOfFire.Network
                 w.Write(u.IsWounded);
                 w.Write(u.Suppression);
                 w.Write(u.ConstructionProgress);
+                w.Write((byte)u.Stance);
                 UnitContainer c = u.Container;
                 if (c == null) w.Write(NetProtocol.ContainerNone);
                 else if (c is VehicleTransport vt)
@@ -334,11 +335,12 @@ namespace LineOfFire.Network
                 bool wounded = r.ReadBoolean();
                 float suppression = r.ReadSingle();
                 float construction = r.ReadSingle();
+                var stance = (Stance)r.ReadByte();
                 byte containerKind = r.ReadByte();
                 int containerId = containerKind != NetProtocol.ContainerNone ? r.ReadInt32() : 0;
 
                 if (!Unit.TryGet(id, out Unit u) || u.IsDead) continue;
-                u.ApplyNetState(pos, yaw, health, wounded, suppression, construction);
+                u.ApplyNetState(pos, yaw, health, wounded, suppression, construction, stance);
                 SyncContainer(u, containerKind, containerId, pos);
             }
 

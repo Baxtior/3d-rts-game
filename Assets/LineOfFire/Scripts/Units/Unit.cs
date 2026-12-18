@@ -22,6 +22,14 @@ namespace LineOfFire.Units
         Suppressed  // ≥ 80: подавлен, ползёт и почти не попадает
     }
 
+    /// <summary>Стойка бойца: от неё зависят силуэт (шанс попасть в него), обзор, точность и скорость.</summary>
+    public enum Stance : byte
+    {
+        Stand = 0,
+        Crouch = 1,
+        Prone = 2
+    }
+
     /// <summary>
     /// Любой управляемый юнит: боец, машина. Движение, здоровье, подавление, ранение, видимость, выделение.
     /// У каждого юнита есть числовой Id — приказы ссылаются на юниты по Id,
@@ -273,7 +281,31 @@ namespace LineOfFire.Units
         /// <summary>Точка, откуда юнит смотрит и стреляет, и куда целятся в него.</summary>
         public Vector3 EyePosition => transform.position + Vector3.up * EyeHeight;
 
-        float EyeHeight => SuppressionState == SuppressionState.Suppressed ? 0.6f : definition.eyeHeight;
+        // Лёжа боец видит и стреляет низко: из-за стенки или мешков не высунешься, зато в открытом поле его почти не видно.
+        float EyeHeight => IsInfantry && (Stance == Stance.Prone || SuppressionState == SuppressionState.Suppressed)
+            ? 0.5f : definition.eyeHeight;
+
+        /// <summary>Стойка бойца (решает мозг; подавленный огнём всегда лежит).</summary>
+        public Stance Stance
+        {
+            get => IsInfantry && SuppressionState == SuppressionState.Suppressed ? Stance.Prone : stance;
+            set => stance = IsInfantry ? value : Stance.Stand;
+        }
+        Stance stance = Stance.Stand;
+
+        /// <summary>
+        /// Насколько труднее попасть в бойца из-за стойки. Лёжа — особенно издалека:
+        /// вблизи лежачего видно хорошо.
+        /// </summary>
+        public float StanceHitFactor(float distance)
+        {
+            switch (Stance)
+            {
+                case Stance.Prone: return distance > 20f ? 0.55f : 0.8f;
+                case Stance.Crouch: return 0.85f;
+                default: return 1f;
+            }
+        }
 
         /// <summary>Событие: юнит получил урон (amount, attacker).</summary>
         public event Action<float, Unit> Damaged;
@@ -433,12 +465,17 @@ namespace LineOfFire.Units
             get
             {
                 if (definition.isVehicle) return modules != null ? modules.SpeedFactor : 1f;
+                float f;
                 switch (SuppressionState)
                 {
-                    case SuppressionState.Suppressed: return 0.3f;
-                    case SuppressionState.Pinned: return 0.6f;
-                    default: return 1f;
+                    case SuppressionState.Suppressed: f = 0.3f; break;
+                    case SuppressionState.Pinned: f = 0.6f; break;
+                    default: f = 1f; break;
                 }
+                // Ползком медленно, пригнувшись — чуть медленнее.
+                if (Stance == Stance.Prone) f = Mathf.Min(f, 0.3f);
+                else if (Stance == Stance.Crouch) f *= 0.8f;
+                return f;
             }
         }
 
@@ -448,12 +485,17 @@ namespace LineOfFire.Units
             get
             {
                 if (modules != null) return modules.AccuracyFactor;
+                float f;
                 switch (SuppressionState)
                 {
-                    case SuppressionState.Suppressed: return 0.25f;
-                    case SuppressionState.Pinned: return 0.6f;
-                    default: return 1f;
+                    case SuppressionState.Suppressed: f = 0.25f; break;
+                    case SuppressionState.Pinned: f = 0.6f; break;
+                    default: f = 1f; break;
                 }
+                // Лёжа и с колена стрелять устойчивее.
+                if (Stance == Stance.Prone) f *= 1.15f;
+                else if (Stance == Stance.Crouch) f *= 1.05f;
+                return f;
             }
         }
 
@@ -543,8 +585,9 @@ namespace LineOfFire.Units
 
         /// <summary>Клиент: применить состояние, присланное хостом.</summary>
         public void ApplyNetState(Vector3 position, float yaw, float health, bool wounded,
-                                  float suppression, float construction)
+                                  float suppression, float construction, Stance netStance = Stance.Stand)
         {
+            stance = netStance;
             netPosition = position;
             netRotation = Quaternion.Euler(0f, yaw, 0f);
             if (!hasNetState)
