@@ -55,8 +55,10 @@ namespace LineOfFire.Units
         [Tooltip("Мощность двигателя, кВт (техника)")] public float enginePowerKw;
         [Tooltip("Гусеничная: разворачивается на месте")] public bool tracked;
         [Tooltip("Радиус разворота колёсной машины, м")] public float turnRadius = 12f;
-        public float radius = 0.4f;
-        public float height = 1.8f;
+        [Tooltip("Реальные габариты (ширина, высота, длина), м: коллайдер, рамка выделения, давка")]
+        public Vector3 bodySize = new Vector3(0.6f, 1.8f, 0.4f);
+        [Tooltip("Радиус навигации, м: половина реальной ширины")] public float radius = 0.3f;
+        [Tooltip("Реальная высота, м")] public float height = 1.8f;
         public WeaponStats weapon = new WeaponStats();
 
         [Header("Экономика")]
@@ -211,8 +213,9 @@ namespace LineOfFire.Units
             eyeHeight = 2.6f,
             speed = 6.5f,
             massKg = 46000f, enginePowerKw = 920f, tracked = true,
-            radius = 2.2f,
-            height = 2.6f,
+            bodySize = new Vector3(3.6f, 2.2f, 7.0f), // Т-80: 7,0 x 3,6 x 2,2 м без ствола
+            radius = 1.8f,
+            height = 2.2f,
             weapon = new WeaponStats
             {
                 name = "Пушка 125 мм", range = 90f, damage = 260f, burstSize = 1,
@@ -235,8 +238,9 @@ namespace LineOfFire.Units
             eyeHeight = 2.4f,
             speed = 9f,
             massKg = 13600f, enginePowerKw = 191f, turnRadius = 13f,
-            radius = 1.8f,
-            height = 2.4f,
+            bodySize = new Vector3(2.9f, 2.5f, 7.65f), // БТР-80: 7,65 x 2,9 x 2,5 м
+            radius = 1.45f,
+            height = 2.5f,
             weapon = new WeaponStats
             {
                 name = "Автоматическая пушка 30 мм", range = 80f, damage = 45f, burstSize = 3,
@@ -258,7 +262,8 @@ namespace LineOfFire.Units
             eyeHeight = 2.4f,
             speed = 8f,
             massKg = 13200f, enginePowerKw = 176f, turnRadius = 11f,
-            radius = 1.5f,
+            bodySize = new Vector3(2.5f, 2.9f, 7.3f), // Урал-4320: 7,4 x 2,5 x 2,9 м
+            radius = 1.25f,
             height = 2.9f,
             weapon = NoWeapon
         };
@@ -282,8 +287,9 @@ namespace LineOfFire.Units
             batterySeconds = 150f,
             speed = 14f,
             massKg = 4f,
-            radius = 0.6f,
-            height = 0.5f,
+            bodySize = new Vector3(0.8f, 0.25f, 0.8f), // квадрокоптер-разведчик, размах 0,8 м
+            radius = 0.4f,
+            height = 0.25f,
             weapon = NoWeapon
         };
 
@@ -304,8 +310,9 @@ namespace LineOfFire.Units
             batterySeconds = 90f,
             speed = 18f,
             massKg = 1.2f,
-            radius = 0.4f,
-            height = 0.4f,
+            bodySize = new Vector3(0.35f, 0.15f, 0.42f), // FPV 7 дюймов с выстрелом РПГ
+            radius = 0.2f,
+            height = 0.15f,
             weapon = new WeaponStats
             {
                 name = "Заряд", range = 9f, // дрон на высоте 6 м: 9 м до цели — это почти над ней
@@ -330,7 +337,8 @@ namespace LineOfFire.Units
             eyeHeight = 2.6f,
             speed = 7f,
             massKg = 15000f, enginePowerKw = 176f, turnRadius = 12f,
-            radius = 1.6f,
+            bodySize = new Vector3(2.5f, 3.4f, 8.5f), // станция РЭБ на шасси КамАЗ
+            radius = 1.25f,
             height = 3.4f,
             ewRadius = 60f,
             weapon = NoWeapon
@@ -379,7 +387,7 @@ namespace LineOfFire.Units
             maxHealth = 1500f,
             sightRange = 35f,
             eyeHeight = 6f,
-            footprint = new Vector3(16f, 7f, 14f),
+            footprint = new Vector3(10.5f, 4f, 9.5f), // гараж из набора военной базы в реальном размере
             produces = new[] { "apc", "tank", "ew" },
             weapon = NoWeapon
         };

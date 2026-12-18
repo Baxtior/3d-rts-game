@@ -42,11 +42,21 @@ namespace LineOfFire.Units
             }
             else
             {
-                var col = root.AddComponent<CapsuleCollider>();
-                // Дрон маленький: коллайдер побольше, чтобы по нему было легко кликнуть.
-                col.radius = def.isVehicle ? 2f : def.isDrone ? 1.2f : 0.45f;
-                col.height = def.isVehicle ? 2.4f : def.isDrone ? 2.4f : def.height;
-                col.center = new Vector3(0f, col.height / 2f, 0f);
+                // По реальным габаритам (bodySize): техника и дроны — коробка, боец — капсула.
+                Vector3 size = def.bodySize;
+                if (def.isVehicle || def.isDrone)
+                {
+                    var box = root.AddComponent<BoxCollider>();
+                    box.size = size;
+                    box.center = def.isDrone ? Vector3.zero : new Vector3(0f, size.y / 2f, 0f);
+                }
+                else
+                {
+                    var col = root.AddComponent<CapsuleCollider>();
+                    col.radius = size.x / 2f;
+                    col.height = size.y;
+                    col.center = new Vector3(0f, size.y / 2f, 0f);
+                }
             }
 
             // Кольцо выделения
@@ -54,9 +64,11 @@ namespace LineOfFire.Units
             ring.name = "SelectionRing";
             Object.DestroyImmediate(ring.GetComponent<Collider>());
             ring.transform.SetParent(root.transform, false);
-            float ringSize = def.isStructure ? Mathf.Max(def.footprint.x, def.footprint.z) * 1.25f
-                           : def.isVehicle ? 7f : def.isDrone ? 2.6f : 1.3f;
-            ring.transform.localScale = new Vector3(ringSize, 0.02f, ringSize);
+            // Рамка выделения по реальным габаритам с небольшим запасом: у техники — овал вокруг корпуса.
+            Vector2 ringSize = def.isStructure ? new Vector2(def.footprint.x + 3f, def.footprint.z + 3f)
+                             : def.isVehicle ? new Vector2(def.bodySize.x + 1.2f, def.bodySize.z + 1.2f)
+                             : Vector2.one * (Mathf.Max(def.bodySize.x, def.bodySize.z) + 0.5f);
+            ring.transform.localScale = new Vector3(ringSize.x, 0.02f, ringSize.y);
             ring.transform.localPosition = new Vector3(0f, 0.03f, 0f);
             Paint(ring, SelectionColor);
 

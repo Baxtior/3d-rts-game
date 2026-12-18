@@ -6,6 +6,7 @@ namespace LineOfFire.Units
     /// <summary>
     /// Модели зданий вместо коробок (лицензии — license.txt рядом с моделями и README):
     /// штаб — здание Military_Outpost из "GAME READY MILITARY BASE ASSET PACK" by Oxygen3D (CC-BY-4.0),
+    /// завод — гараж Garage из того же набора Oxygen3D,
     /// казарма — "Military Style Building (with animations)" by TampaJoey (CC-BY-4.0).
     /// Здание ставится длинной стороной поперёк, на землю, центром в ноль. Модель в метрах (realSize)
     /// остаётся в своём реальном размере, остальные вписываются в площадь постройки (footprint)
@@ -29,6 +30,7 @@ namespace LineOfFire.Units
         {
             { "hq", new Spec { path = "Models/MilitaryBase/scene", node = "Military_Outpost_1", realSize = true } },
             { "barracks", new Spec { path = "Models/Barracks/scene", removeBasePlate = false } },
+            { "factory", new Spec { path = "Models/MilitaryBase/scene", node = "Garage", realSize = true } },
         };
 
         class Template

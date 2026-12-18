@@ -198,8 +198,8 @@ namespace LineOfFire.Units
             crushTimer = CrushTickInterval;
             if (!AgentReady || agent.velocity.magnitude < CrushMinSpeed) return;
 
-            float halfWidth = definition.radius * 0.75f;
-            float halfLength = definition.radius * 1.6f;
+            float halfWidth = definition.bodySize.x / 2f;
+            float halfLength = definition.bodySize.z / 2f;
             const float edge = 0.35f; // плюс полкорпуса бойца
             Vector3 pos = transform.position;
             float reach = halfLength + edge;

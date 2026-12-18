@@ -626,15 +626,15 @@ namespace LineOfFire.Units
                 if (speed < 1.2f) continue;
                 Vector3 rel = pos - v.transform.position;
                 rel.y = 0f;
-                float reach = speed * DodgeLookAhead + v.Definition.radius * 1.6f;
+                float reach = speed * DodgeLookAhead + v.Definition.bodySize.z / 2f;
                 if (rel.sqrMagnitude > reach * reach) continue;
 
                 Vector3 dir = vel / speed;
                 float ahead = Vector3.Dot(rel, dir);
-                if (ahead < -v.Definition.radius) continue; // машина уже проехала
+                if (ahead < -v.Definition.bodySize.z / 2f) continue; // машина уже проехала
                 Vector3 side = Vector3.Cross(Vector3.up, dir);
                 float lateral = Vector3.Dot(rel, side);
-                float danger = v.Definition.radius * 0.75f + 1.5f;
+                float danger = v.Definition.bodySize.x / 2f + 1.5f;
                 if (Mathf.Abs(lateral) > danger) continue;
 
                 if (self.SuppressionState == SuppressionState.Suppressed && !SimRandom.Chance(0.4f)) return false;

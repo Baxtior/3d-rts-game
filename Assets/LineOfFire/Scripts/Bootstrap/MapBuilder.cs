@@ -32,9 +32,10 @@ namespace LineOfFire.Bootstrap
         static readonly Vector2[] Crossings =
         {
             new Vector2(-250f, -232f), // западный брод
-            new Vector2(-148f, -136f), // западный мост
-            new Vector2(-12f, 12f),    // центральный мост
-            new Vector2(136f, 148f),   // восточный мост
+            // Ширина мостов реальная: под дорогу 6 м — 8 м, под главную дорогу 9 м — 14 м.
+            new Vector2(-146f, -138f), // западный мост
+            new Vector2(-7f, 7f),      // центральный мост
+            new Vector2(138f, 146f),   // восточный мост
             new Vector2(232f, 250f)    // восточный брод
         };
 
@@ -53,6 +54,7 @@ namespace LineOfFire.Bootstrap
         static readonly Color HouseColor = new Color(0.62f, 0.58f, 0.52f);
         static readonly Color BarnColor = new Color(0.5f, 0.36f, 0.28f);
         static readonly Color TreeColor = new Color(0.18f, 0.32f, 0.16f);
+        static readonly Color TrunkColor = new Color(0.3f, 0.22f, 0.15f);
         static readonly Color RockColor = new Color(0.45f, 0.45f, 0.45f);
         static readonly Color WallColor = new Color(0.52f, 0.5f, 0.46f);
         static readonly Color HillColor = new Color(0.4f, 0.45f, 0.28f);
@@ -100,6 +102,7 @@ namespace LineOfFire.Bootstrap
             // Юг и, зеркально, север.
             for (int side = 0; side < 2; side++)
             {
+                BuildBase(side);
                 BuildBridgeheadVillage(side);
                 BuildFlankVillage(side);
                 BuildFarm(side);
@@ -315,6 +318,24 @@ namespace LineOfFire.Bootstrap
             Box("FieldWall", S(side, c + new Vector3(52f, 0f, -34f)), new Vector3(0.6f, 1.1f, 30f), WallColor, CoverType.Heavy);
         }
 
+        /// <summary>Военная база вокруг штаба (набор Oxygen3D в реальном размере).</summary>
+        void BuildBase(int side)
+        {
+            Vector3 hq = S(side, SouthHq);
+            Vector3 forward = side == 0 ? Vector3.forward : Vector3.back;
+            GameObject compound = BaseCompound.Build(environment, hq, forward, covers);
+            if (compound == null) return;
+            // Деревья и камни в базе не растут.
+            foreach (var r in compound.GetComponentsInChildren<Renderer>())
+                if (r.bounds.size.x * r.bounds.size.z > 20f) keepClear.Add(new Vector3(r.bounds.center.x, 0f, r.bounds.center.z));
+            foreach (var r in compound.GetComponentsInChildren<Renderer>())
+            {
+                string n = r.transform.parent != null ? r.transform.parent.name : r.name;
+                if (n.StartsWith("Ground")) continue;
+                MinimapRect(new Vector3(r.bounds.center.x, 0f, r.bounds.center.z), new Vector2(r.bounds.size.x, r.bounds.size.z), WallColor * 0.85f);
+            }
+        }
+
         void House(Vector3 position, Vector3 size)
         {
             houseCount++;
@@ -396,13 +417,24 @@ namespace LineOfFire.Bootstrap
                 if (d.x * d.x + d.z * d.z < 16f * 16f) return false;
             }
 
+            // Дерево в реальном размере: ствол 0,4 м (он и укрытие, и препятствие), крона 4–6 м
+            // с низом не ниже 4 м — под ней проходит и пехота, и техника. Всего 12–17 м.
+            float h = 12f + (float)rnd.NextDouble() * 5f;
+            float crown = 4f + (float)rnd.NextDouble() * 2f;
             GameObject tree = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             tree.name = "Tree";
             tree.transform.SetParent(environment);
-            float h = 3.5f + (float)rnd.NextDouble() * 1.5f;
-            tree.transform.position = p + Vector3.up * h;
-            tree.transform.localScale = new Vector3(1.6f, h, 1.6f);
-            Paint(tree, TreeColor);
+            float crownCenter = h - crown * 0.65f; // крона вытянута в 1,3 раза: низ кроны не ниже 4 м
+            tree.transform.position = p + Vector3.up * (crownCenter / 2f);
+            tree.transform.localScale = new Vector3(0.4f, crownCenter / 2f, 0.4f);
+            Paint(tree, TrunkColor);
+            GameObject top = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            top.name = "Crown";
+            Object.DestroyImmediate(top.GetComponent<Collider>());
+            top.transform.SetParent(tree.transform.parent);
+            top.transform.position = p + Vector3.up * crownCenter;
+            top.transform.localScale = new Vector3(crown, crown * 1.3f, crown);
+            Paint(top, TreeColor);
             var cover = tree.AddComponent<CoverObject>();
             cover.SetType(CoverType.Light);
             covers.Add(cover);
