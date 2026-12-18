@@ -4,18 +4,49 @@ using UnityEngine;
 namespace LineOfFire.Units
 {
     /// <summary>
-    /// Анимация модели танка: башня поворачивается к цели, ствол поднимается на неё,
-    /// при выстреле ствол откатывается, корпус вздрагивает, у дула вспышка;
-    /// на ходу корпус приседает при разгоне и клюёт носом при торможении.
+    /// Анимация модели боевой машины (танк T-80, БТР-80): башня поворачивается к цели, ствол
+    /// поднимается на неё, при выстреле ствол откатывается, корпус вздрагивает, у дула вспышка;
+    /// на ходу корпус приседает при разгоне и клюёт носом при торможении, колёса крутятся.
+    /// Модель устроена так: корень → Hull → Turret → Gun → Muzzle; колёса — дети Hull.
     /// Только для вида: на симуляцию не влияет (стреляет и попадает UnitCombat).
     /// </summary>
     public class TankAnimator : MonoBehaviour
     {
-        const float TurretSpeed = 40f;      // град/с
-        const float GunSpeed = 12f;         // град/с
-        const float MinElevation = -5f, MaxElevation = 14f;
-        const float RecoilDistance = 0.55f; // м
-        const float RecoilReturn = 3f;      // 1/с
+        // Настройки по умолчанию — для танка; БТР задаёт свои через Configure.
+        float TurretSpeed = 40f;      // град/с
+        float GunSpeed = 12f;         // град/с
+        float MinElevation = -5f, MaxElevation = 14f;
+        float RecoilDistance = 0.55f; // м
+        float RecoilReturn = 3f;      // 1/с
+        float HullKick = 2.5f;        // град, вздрагивание корпуса от выстрела
+        float FlashSize = 1f;
+
+        Transform[] wheels;
+        float wheelRadius = 0.5f;
+        float wheelAngle;
+
+        /// <summary>Сгоревший остов этой машины (по положению башни и ствола). null — остов танка.</summary>
+        public System.Func<Quaternion, Quaternion, GameObject> WreckFactory;
+
+        public void Configure(float turretSpeed, float gunSpeed, float minElevation, float maxElevation,
+                              float recoilDistance, float hullKick, float flashSize)
+        {
+            TurretSpeed = turretSpeed;
+            GunSpeed = gunSpeed;
+            MinElevation = minElevation;
+            MaxElevation = maxElevation;
+            RecoilDistance = recoilDistance;
+            RecoilReturn = recoilDistance < 0.2f ? 12f : 3f;
+            HullKick = hullKick;
+            FlashSize = flashSize;
+        }
+
+        /// <summary>Колёса крутятся вокруг своей оси X по пройденному пути.</summary>
+        public void SetWheels(Transform[] wheelTransforms, float radius)
+        {
+            wheels = wheelTransforms;
+            wheelRadius = Mathf.Max(0.1f, radius);
+        }
 
         Transform hull, turret, gun, muzzle;
         Vector3 hullRestPos, gunRestPos;
@@ -63,8 +94,8 @@ namespace LineOfFire.Units
             recoil = 1f;
             // Отдача: корпус откидывает назад от направления выстрела.
             Vector3 dir = transform.InverseTransformDirection((to - from).normalized);
-            hullPitch -= 2.5f * dir.z;
-            hullRoll += 2.5f * dir.x;
+            hullPitch -= HullKick * dir.z;
+            hullRoll += HullKick * dir.x;
             // Если цель ещё не выбрана в аниматоре, сразу доворачиваем на точку выстрела.
             AimAt(to, 1000f);
             ShowFlash();
@@ -92,6 +123,13 @@ namespace LineOfFire.Units
             float shake = Mathf.Sin(Time.time * 17f + shakeSeed) * 0.012f * moving;
             hull.localRotation = Quaternion.Euler(hullPitch, 0f, hullRoll);
             hull.localPosition = hullRestPos + Vector3.up * shake;
+
+            if (wheels != null)
+            {
+                wheelAngle = (wheelAngle + speed * dt / wheelRadius * Mathf.Rad2Deg) % 360f;
+                Quaternion spin = Quaternion.Euler(wheelAngle, 0f, 0f);
+                foreach (var w in wheels) if (w != null) w.localRotation = spin;
+            }
 
             // Башня и ствол: на текущую цель, без цели — вперёд по ходу.
             Unit target = combat != null ? combat.CurrentTarget : null;
@@ -143,8 +181,8 @@ namespace LineOfFire.Units
                 flash.GetComponent<Renderer>().sharedMaterial = Materials.GetTransparent(new Color(1f, 0.8f, 0.35f, 0.85f));
                 flash.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 flash.transform.SetParent(muzzle, false);
-                flash.transform.localScale = new Vector3(0.9f, 0.9f, 1.6f);
-                flash.transform.localPosition = new Vector3(0f, 0f, 0.6f);
+                flash.transform.localScale = new Vector3(0.9f, 0.9f, 1.6f) * FlashSize;
+                flash.transform.localPosition = new Vector3(0f, 0f, 0.6f * FlashSize);
             }
             flash.SetActive(true);
             flashUntil = Time.time + 0.08f;

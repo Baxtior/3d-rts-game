@@ -23,11 +23,13 @@ namespace LineOfFire.Combat
             go.transform.localScale = new Vector3(2.6f, 1.8f, 6.3f);
             go.GetComponent<Renderer>().sharedMaterial = Materials.Get(WreckColor);
 
-            // У танка с моделью остов — та же модель, сгоревшая, с башней в последнем положении.
+            // У танка и БТР с моделью остов — та же модель, сгоревшая, с башней в последнем положении.
             var tank = vehicle.GetComponentInChildren<TankAnimator>();
             if (tank != null)
             {
-                GameObject burnt = TankModels.CreateWreck(tank.TurretLocalRotation, tank.GunLocalRotation);
+                GameObject burnt = tank.WreckFactory != null
+                    ? tank.WreckFactory(tank.TurretLocalRotation, tank.GunLocalRotation)
+                    : TankModels.CreateWreck(tank.TurretLocalRotation, tank.GunLocalRotation);
                 if (burnt != null)
                 {
                     burnt.transform.SetPositionAndRotation(t.position, t.rotation * Quaternion.Euler(0f, 0f, 2f));
