@@ -48,6 +48,8 @@ namespace LineOfFire.Core
         public static bool RotatePressed => K != null && K.rKey.wasPressedThisFrame;
         /// <summary>F9 — тест нагрузки: добавить бойцов обеим сторонам (только в одиночной игре).</summary>
         public static bool StressTestPressed => K != null && K.f9Key.wasPressedThisFrame;
+        /// <summary>Пробел — камера к последнему оповещению (повтор — к предыдущему).</summary>
+        public static bool JumpToAlertPressed => K != null && K.spaceKey.wasPressedThisFrame;
         /// <summary>F1–F3 — способности генерала (index 0..2).</summary>
         public static bool AbilityPressed(int index) => K != null && (
             index == 0 ? K.f1Key.wasPressedThisFrame :
@@ -112,6 +114,7 @@ namespace LineOfFire.Core
         public static bool CancelPressed => Input.GetKeyDown(KeyCode.Escape);
         public static bool RotatePressed => Input.GetKeyDown(KeyCode.R);
         public static bool StressTestPressed => Input.GetKeyDown(KeyCode.F9);
+        public static bool JumpToAlertPressed => Input.GetKeyDown(KeyCode.Space);
         public static bool AbilityPressed(int index) => index >= 0 && index <= 2 && Input.GetKeyDown(KeyCode.F1 + index);
         public static int UiScaleDelta
         {

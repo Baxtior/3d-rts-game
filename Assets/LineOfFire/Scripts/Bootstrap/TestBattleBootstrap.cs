@@ -104,6 +104,7 @@ namespace LineOfFire.Bootstrap
             systems.AddComponent<ContainerLabels>().Init(cam, localPlayer);
             systems.AddComponent<MinimapPanel>().Init(map.Minimap, MapHalfSize,
                 cam.transform.parent.GetComponent<RtsCameraController>(), selection, localPlayer);
+            systems.AddComponent<AlertSystem>().Init(localPlayer, cam.transform.parent.GetComponent<RtsCameraController>());
             if (mode != NetMode.Offline) systems.AddComponent<NetStatusOverlay>();
             new GameObject("FogOfWar").AddComponent<FogOfWarOverlay>().Init(localPlayer, MapHalfSize);
         }

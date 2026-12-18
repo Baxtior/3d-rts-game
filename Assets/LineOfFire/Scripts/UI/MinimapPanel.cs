@@ -134,6 +134,16 @@ namespace LineOfFire.UI
                 Dot(r, u.transform.position, size, c);
             }
 
+            // События: расходящееся мигающее кольцо там, где что-то случилось.
+            foreach (var ping in AlertSystem.Pings())
+            {
+                float pulse = Mathf.Repeat(ping.age * 1.6f, 1f);
+                Color pc = ping.color;
+                pc.a = 1f - pulse;
+                Dot(r, ping.pos, 8f + pulse * 22f, pc);
+                Dot(r, ping.pos, 6f, ping.color);
+            }
+
             // Рамка камеры — примерная область, которую видно на экране.
             if (cameraRig != null)
             {

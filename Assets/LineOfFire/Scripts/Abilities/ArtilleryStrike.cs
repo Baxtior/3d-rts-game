@@ -27,8 +27,12 @@ namespace LineOfFire.Abilities
         float timer;
         GameObject marker;
 
+        /// <summary>Объявлен артудар: владелец, центр, радиус (для оповещений).</summary>
+        public static event System.Action<int, Vector3, float> Incoming;
+
         public static void Spawn(int owner, Vector3 center, float radius, float delay, bool simulate)
         {
+            Incoming?.Invoke(owner, center, radius);
             var go = new GameObject("ArtilleryStrike");
             go.transform.position = center;
             var a = go.AddComponent<ArtilleryStrike>();
