@@ -6,7 +6,7 @@ namespace LineOfFire.Bootstrap
 {
     /// <summary>
     /// Военная база вокруг штаба из "GAME READY MILITARY BASE ASSET PACK" by Oxygen3D (CC-BY-4.0):
-    /// забор, ворота, вышки, второй КПП, навес-стоянка, трансформатор, фонари, бочки, ящики, бетонная площадка.
+    /// забор, ворота, вышки, второй КПП, навес-стоянка, трансформатор, фонари, бочки, ящики.
     /// Набор в метрах и ставится в реальном размере. Его командный пункт Military_Outpost_1 — это сам штаб
     /// (юнит, см. BuildingModels), поэтому база выравнивается так, чтобы её КПП совпал со штабом.
     /// Гараж из набора — модель завода, а танк из набора не нужен: оба в базу не попадают.
@@ -17,7 +17,8 @@ namespace LineOfFire.Bootstrap
         const string ModelPath = "Models/MilitaryBase/scene";
         const string HqNode = "Military_Outpost_1";
         // Створки ворот убраны: ворота открыты, через них ходят юниты.
-        static readonly string[] Skip = { HqNode, "Garage", "Tank", "Gate_2", "Gate_3", "Gate_5", "Gate_6" };
+        // Своя площадка набора тоже убрана: на базе та же земля, что и на поле.
+        static readonly string[] Skip = { HqNode, "Garage", "Tank", "Gate_2", "Gate_3", "Gate_5", "Gate_6", "Ground" };
 
         /// <summary>Ставит базу так, чтобы её КПП стоял в <paramref name="hqPosition"/>, лицом штаба в <paramref name="hqForward"/>.</summary>
         public static GameObject Build(Transform parent, Vector3 hqPosition, Vector3 hqForward, List<CoverObject> covers)
@@ -63,12 +64,6 @@ namespace LineOfFire.Bootstrap
             foreach (var filter in model.GetComponentsInChildren<MeshFilter>(false))
             {
                 string name = filter.transform.parent != null ? filter.transform.parent.name : filter.name;
-                if (name.StartsWith("Ground"))
-                {
-                    // Бетонная площадка чуть выше земли, чтобы не мерцала.
-                    filter.transform.position += Vector3.up * 0.03f;
-                    continue;
-                }
                 // Навес и фонари не мешают проходу; плафоны — тоже.
                 // Рамы ворот тоже: коллайдер-коробка закрыл бы проезд.
                 if (name.StartsWith("Parking") || name.StartsWith("Gate") || filter.name.Contains("Light")) continue;
