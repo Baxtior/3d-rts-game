@@ -305,6 +305,19 @@ namespace LineOfFire.Units
         static Transform BuildStructureVisual(GameObject root, UnitDefinition def, Color color)
         {
             Vector3 f = def.footprint;
+            if (def.key == "hq")
+            {
+                // Модель здания штаба. Body в нуле: стройка растит его по высоте от земли.
+                GameObject model = HqModels.Create(f, color);
+                if (model != null)
+                {
+                    var modelBody = new GameObject("Body");
+                    modelBody.transform.SetParent(root.transform, false);
+                    model.transform.SetParent(modelBody.transform, false);
+                    return modelBody.transform;
+                }
+            }
+
             GameObject body = Primitive(PrimitiveType.Cube, "Body", root.transform);
             body.transform.localScale = f;
             body.transform.localPosition = new Vector3(0f, f.y / 2f, 0f);
