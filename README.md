@@ -259,3 +259,7 @@ Assets/LineOfFire/
 ## Дальше по плану
 
 Прототип по плану собран, после него сделаны окопы, дроны и РЭБ, способности генерала. Следующее — модели и звуки вместо примитивов, свои способности и юниты для каждой фракции, нормальная карта.
+
+## Авторы ассетов
+
+- Модели пехоты: "3 soldier low poly (outdated)" (https://sketchfab.com/3d-models/3-soldier-low-poly-outdated-9b5bd75966764a87ae09c8b77e21f4c2) by buh (https://sketchfab.com/buh-late), licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/). Текстуры уменьшены до 1024×1024.

@@ -102,10 +102,31 @@ namespace LineOfFire.Units
 
         static Transform BuildInfantryVisual(GameObject root, UnitDefinition def, Color color)
         {
-            GameObject body = Primitive(PrimitiveType.Capsule, "Body", root.transform);
-            body.transform.localScale = new Vector3(0.6f, def.height / 2f, 0.6f);
-            body.transform.localPosition = new Vector3(0f, def.height / 2f, 0f);
-            Paint(body, color);
+            GameObject body;
+            GameObject model = SoldierModels.Create(def.height);
+            if (model != null)
+            {
+                // "Body" — пустой узел в середине роста, как у капсулы: Unit кладёт его набок
+                // у раненых и сжимает по высоте у подавленных. Модель висит под ним ногами в земле.
+                body = new GameObject("Body");
+                body.transform.SetParent(root.transform, false);
+                body.transform.localPosition = new Vector3(0f, def.height / 2f, 0f);
+                model.transform.SetParent(body.transform, false);
+                model.transform.localPosition = new Vector3(0f, -def.height / 2f, 0f);
+
+                // Цвет игрока — кружок под ногами (текстура модели одна на всех).
+                GameObject marker = Primitive(PrimitiveType.Cylinder, "TeamMarker", root.transform);
+                marker.transform.localScale = new Vector3(0.9f, 0.01f, 0.9f);
+                marker.transform.localPosition = new Vector3(0f, 0.02f, 0f);
+                Paint(marker, color);
+            }
+            else
+            {
+                body = Primitive(PrimitiveType.Capsule, "Body", root.transform);
+                body.transform.localScale = new Vector3(0.6f, def.height / 2f, 0.6f);
+                body.transform.localPosition = new Vector3(0f, def.height / 2f, 0f);
+                Paint(body, color);
+            }
 
             // Пулемётчиков отличаем тёмным "стволом".
             if (def.weapon.burstSize >= 6)
@@ -130,8 +151,17 @@ namespace LineOfFire.Units
             if (def.isMedic)
             {
                 GameObject band = Primitive(PrimitiveType.Cylinder, "MedicBand", body.transform);
-                band.transform.localScale = new Vector3(1.05f, 0.08f, 1.05f);
-                band.transform.localPosition = new Vector3(0f, 0.35f, 0f);
+                if (model != null)
+                {
+                    // Повязка на левом плече (у Body масштаб 1, размеры в метрах).
+                    band.transform.localScale = new Vector3(0.16f, 0.05f, 0.16f);
+                    band.transform.localPosition = new Vector3(-0.24f, def.height * 0.25f, 0f);
+                }
+                else
+                {
+                    band.transform.localScale = new Vector3(1.05f, 0.08f, 1.05f);
+                    band.transform.localPosition = new Vector3(0f, 0.35f, 0f);
+                }
                 Paint(band, Color.white);
             }
 
