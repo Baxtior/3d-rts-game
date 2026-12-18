@@ -103,7 +103,7 @@ namespace LineOfFire.Units
         static Transform BuildInfantryVisual(GameObject root, UnitDefinition def, Color color)
         {
             GameObject body;
-            GameObject model = SoldierModels.Create(def.height);
+            GameObject model = SoldierModels.Create(def.height, color);
             if (model != null)
             {
                 // "Body" — пустой узел в середине роста, как у капсулы: Unit кладёт его набок
@@ -113,12 +113,7 @@ namespace LineOfFire.Units
                 body.transform.localPosition = new Vector3(0f, def.height / 2f, 0f);
                 model.transform.SetParent(body.transform, false);
                 model.transform.localPosition = new Vector3(0f, -def.height / 2f, 0f);
-
-                // Цвет игрока — кружок под ногами (текстура модели одна на всех).
-                GameObject marker = Primitive(PrimitiveType.Cylinder, "TeamMarker", root.transform);
-                marker.transform.localScale = new Vector3(0.9f, 0.01f, 0.9f);
-                marker.transform.localPosition = new Vector3(0f, 0.02f, 0f);
-                Paint(marker, color);
+                // Цвет игрока — оттенок формы (см. SoldierModels.TeamTint).
             }
             else
             {

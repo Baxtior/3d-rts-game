@@ -7,17 +7,20 @@ namespace LineOfFire.Units
     /// Модели солдат вместо капсул. Берутся из Resources/Models/Soldiers/scene.gltf
     /// ("3 soldier low poly (outdated)" by buh, CC-BY-4.0, см. license.txt рядом с моделью).
     ///
-    /// В файле три бойца с костями, но без анимаций, поэтому при первом обращении
-    /// каждый боец "запекается" в обычные меши (MeshRenderer): так их проще прятать туманом войны,
-    /// они дешевле в отрисовке и одинаковые меши рисуются инстансингом.
+    /// В файле три бойца со скелетом, но без готовых анимаций. Из файла делаются три шаблона
+    /// (по одному бойцу в каждом), копии шаблонов двигает <see cref="SoldierAnimator"/>.
     /// Если модель не загрузилась (нет пакета glTFast), возвращается null и фабрика рисует капсулу.
     /// </summary>
     public static class SoldierModels
     {
         const string ResourcePath = "Models/Soldiers/scene";
 
-        /// <summary>Поворот модели вокруг вертикали, чтобы боец смотрел вдоль +Z (вперёд у юнита).</summary>
-        const float YawOffset = 0f;
+        /// <summary>Насколько форма окрашивается в цвет игрока (0 — не окрашивается, 1 — целиком).</summary>
+        const float TeamTint = 0.6f;
+        /// <summary>Яркость оттенка: камуфляж тёмный, простое умножение на цвет только затемняет его.</summary>
+        const float TeamTintBoost = 2f;
+
+        static readonly int BaseColorId = Shader.PropertyToID("baseColorFactor");
 
         static List<GameObject> templates;
         static bool loadAttempted;
@@ -26,10 +29,10 @@ namespace LineOfFire.Units
         public static int VariantCount => EnsureLoaded() ? templates.Count : 0;
 
         /// <summary>
-        /// Новая модель бойца ростом <paramref name="height"/> м: ноги в (0,0,0), смотрит вдоль +Z.
-        /// variant &lt; 0 — бойцы чередуются по очереди.
+        /// Новая модель бойца ростом <paramref name="height"/> м: ноги в (0,0,0), смотрит вдоль +Z,
+        /// форма с оттенком <paramref name="teamColor"/>. variant &lt; 0 — бойцы чередуются по очереди.
         /// </summary>
-        public static GameObject Create(float height, int variant = -1)
+        public static GameObject Create(float height, Color teamColor, int variant = -1)
         {
             if (!EnsureLoaded()) return null;
             if (variant < 0) variant = nextVariant++;
@@ -38,8 +41,27 @@ namespace LineOfFire.Units
             GameObject model = Object.Instantiate(template);
             model.name = "SoldierModel";
             model.transform.localScale = Vector3.one * height;
+            Tint(model, teamColor);
             model.SetActive(true);
+            model.AddComponent<SoldierAnimator>();
             return model;
+        }
+
+        static void Tint(GameObject model, Color teamColor)
+        {
+            var block = new MaterialPropertyBlock();
+            foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (mats[i] == null || !mats[i].HasProperty(BaseColorId)) continue;
+                    Color baseColor = mats[i].GetColor(BaseColorId);
+                    r.GetPropertyBlock(block, i);
+                    block.SetColor(BaseColorId, baseColor * Color.Lerp(Color.white, teamColor * TeamTintBoost, TeamTint));
+                    r.SetPropertyBlock(block, i);
+                }
+            }
         }
 
         static bool EnsureLoaded()
@@ -61,101 +83,88 @@ namespace LineOfFire.Units
             if (Application.isPlaying) Object.DontDestroyOnLoad(holder);
             else holder.hideFlags = HideFlags.HideAndDontSave;
 
-            GameObject instance = Object.Instantiate(source);
-            // Поворот корня не трогаем: в нём перевод осей модели (Z вверх -> Y вверх).
-            instance.transform.position = Vector3.zero;
-
-            // Каждый боец — отдельная ветка с собственными SkinnedMeshRenderer.
-            // Группируем меши по ближайшему общему предку уровня "боец" (потомок узла Root).
-            var groups = new Dictionary<Transform, List<SkinnedMeshRenderer>>();
-            foreach (var smr in instance.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            // Сколько бойцов в файле: ветки под узлом "Root", в которых есть меши.
+            int count = CountSoldiers(source);
+            for (int i = 0; i < count; i++)
             {
-                Transform soldier = FindSoldierRoot(smr.transform, instance.transform);
-                if (!groups.TryGetValue(soldier, out var list)) groups[soldier] = list = new List<SkinnedMeshRenderer>();
-                list.Add(smr);
+                GameObject t = BuildTemplate(source, i, holder.transform);
+                if (t != null) templates.Add(t);
             }
-
-            foreach (var pair in groups)
-                templates.Add(BakeSoldier(pair.Value, holder.transform, templates.Count));
-
-            if (Application.isPlaying) Object.Destroy(instance);
-            else Object.DestroyImmediate(instance);
 
             if (templates.Count == 0)
                 Debug.LogWarning("[Line of Fire] В модели солдат не нашлось мешей. Пехота будет капсулами.");
             return templates.Count > 0;
         }
 
-        /// <summary>Узел-боец: потомок узла "Root" (у моделей со Sketchfab) или самый верхний узел под корнем.</summary>
-        static Transform FindSoldierRoot(Transform t, Transform top)
+        static List<Transform> SoldierBranches(GameObject go)
         {
-            Transform prev = t;
-            for (Transform p = t.parent; p != null && p != top; p = p.parent)
-            {
-                if (p.name == "Root") return prev;
-                prev = p;
-            }
-            return prev;
+            var result = new List<Transform>();
+            Transform root = FindByName(go.transform, "Root");
+            if (root == null) root = go.transform;
+            foreach (Transform child in root)
+                if (child.GetComponentInChildren<SkinnedMeshRenderer>(true) != null) result.Add(child);
+            return result;
         }
 
-        static GameObject BakeSoldier(List<SkinnedMeshRenderer> parts, Transform holder, int index)
+        static int CountSoldiers(GameObject source)
         {
+            var tmp = Object.Instantiate(source);
+            int n = SoldierBranches(tmp).Count;
+            DestroyNow(tmp);
+            return n;
+        }
+
+        /// <summary>Шаблон с одним бойцом: Soldier_i → Pivot (рост 1, ноги в нуле) → копия файла без остальных бойцов.</summary>
+        static GameObject BuildTemplate(GameObject source, int index, Transform holder)
+        {
+            GameObject instance = Object.Instantiate(source);
+            // Поворот корня не трогаем: в нём перевод осей модели (Z вверх -> Y вверх).
+            instance.transform.position = Vector3.zero;
+
+            var branches = SoldierBranches(instance);
+            if (index >= branches.Count) { DestroyNow(instance); return null; }
+            for (int i = 0; i < branches.Count; i++)
+                if (i != index) DestroyNow(branches[i].gameObject);
+
+            var renderers = instance.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            Bounds bounds = renderers[0].bounds;
+            foreach (var r in renderers)
+            {
+                bounds.Encapsulate(r.bounds);
+                r.updateWhenOffscreen = false;
+            }
+
             var template = new GameObject($"Soldier_{index}");
             template.transform.SetParent(holder, false);
             var pivot = new GameObject("Pivot").transform;
             pivot.SetParent(template.transform, false);
+            instance.transform.SetParent(pivot, true);
+            instance.name = "Model";
 
-            bool hasBounds = false;
-            Bounds bounds = default;
-            foreach (var smr in parts)
-            {
-                var mesh = new Mesh { name = smr.sharedMesh != null ? smr.sharedMesh.name + "_baked" : "soldier_baked" };
-                smr.BakeMesh(mesh, true);
-                // Запечённые вершины заданы относительно узла SkinnedMeshRenderer (уже со скейлом).
-                // Переводим их в координаты модели целиком, чтобы части не зависели от иерархии.
-                Matrix4x4 toModel = Matrix4x4.TRS(smr.transform.position, smr.transform.rotation, Vector3.one);
-                var vertices = mesh.vertices;
-                for (int i = 0; i < vertices.Length; i++) vertices[i] = toModel.MultiplyPoint3x4(vertices[i]);
-                mesh.vertices = vertices;
-                var normals = mesh.normals;
-                if (normals.Length == vertices.Length)
-                {
-                    for (int i = 0; i < normals.Length; i++) normals[i] = toModel.MultiplyVector(normals[i]);
-                    mesh.normals = normals;
-                }
-                var tangents = mesh.tangents;
-                if (tangents.Length == vertices.Length)
-                {
-                    for (int i = 0; i < tangents.Length; i++)
-                    {
-                        Vector3 t = toModel.MultiplyVector(tangents[i]);
-                        tangents[i] = new Vector4(t.x, t.y, t.z, tangents[i].w);
-                    }
-                    mesh.tangents = tangents;
-                }
-                mesh.RecalculateBounds();
-
-                var part = new GameObject(smr.name);
-                part.transform.SetParent(pivot, false);
-                part.AddComponent<MeshFilter>().sharedMesh = mesh;
-                var mr = part.AddComponent<MeshRenderer>();
-                mr.sharedMaterials = smr.sharedMaterials;
-                foreach (var m in mr.sharedMaterials)
-                    if (m != null) m.enableInstancing = true;
-
-                if (!hasBounds) { bounds = mesh.bounds; hasBounds = true; }
-                else bounds.Encapsulate(mesh.bounds);
-            }
-
-            // Нормируем: рост 1 (дальше масштабируется до роста юнита), ноги в нуле, центр по X/Z в нуле.
-            float h = hasBounds && bounds.size.y > 0.01f ? bounds.size.y : 1f;
+            float h = bounds.size.y > 0.01f ? bounds.size.y : 1f;
             pivot.localScale = Vector3.one / h;
             pivot.localPosition = new Vector3(-bounds.center.x, -bounds.min.y, -bounds.center.z) / h;
-            // Разворот применяем к pivot, а не к шаблону: копии шаблона потом ставят со своим поворотом.
-            Quaternion yaw = Quaternion.Euler(0f, YawOffset, 0f);
-            pivot.localPosition = yaw * pivot.localPosition;
-            pivot.localRotation = yaw;
             return template;
+        }
+
+        public static Transform FindByName(Transform t, string name)
+        {
+            if (t.name == name) return t;
+            foreach (Transform c in t)
+            {
+                var f = FindByName(c, name);
+                if (f != null) return f;
+            }
+            return null;
+        }
+
+        static void DestroyNow(GameObject go)
+        {
+            // Destroy в игре отложен до конца кадра, а объект нужно убрать до подсчёта габаритов.
+            go.SetActive(false);
+            go.transform.SetParent(null);
+            if (Application.isPlaying) Object.Destroy(go);
+            else Object.DestroyImmediate(go);
         }
     }
 }

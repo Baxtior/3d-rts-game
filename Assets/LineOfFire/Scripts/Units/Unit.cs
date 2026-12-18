@@ -285,8 +285,11 @@ namespace LineOfFire.Units
                 bodyScale = body.localScale;
             }
 
-            // Только меши: трассеры (LineRenderer) управляются стрельбой сами.
-            renderers = GetComponentsInChildren<MeshRenderer>(true);
+            // Только меши (и модели со скелетом): трассеры (LineRenderer) управляются стрельбой сами.
+            var meshes = new List<Renderer>();
+            foreach (var r in GetComponentsInChildren<Renderer>(true))
+                if (r is MeshRenderer || r is SkinnedMeshRenderer) meshes.Add(r);
+            renderers = meshes.ToArray();
             if (selectionMarker != null) selectionMarker.SetActive(IsSelected);
             Spawned?.Invoke(this);
         }
