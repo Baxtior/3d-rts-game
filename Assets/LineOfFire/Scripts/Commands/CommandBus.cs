@@ -68,7 +68,10 @@ namespace LineOfFire.Commands
             if (!Unit.TryGet(command.TargetId, out Unit target) || !target.IsAlive) return;
             if (target.OwnerId == command.PlayerId) return;
             foreach (var u in ResolveOwnUnits(command.PlayerId, command.UnitIds))
+            {
+                u.Brain.OnAttackOrder();
                 u.Combat.OrderAttack(target);
+            }
         }
 
         static void Execute(MoveCommand command)
@@ -94,8 +97,9 @@ namespace LineOfFire.Commands
             foreach (var u in units) positions.Add(u.transform.position);
             int[] assignment = Formation.AssignSlots(positions, slots);
 
+            // По прибытии бойцы сами разойдутся по ближайшим укрытиям (UnitBrain).
             for (int i = 0; i < units.Count; i++)
-                units[i].MoveTo(slots[assignment[i]]);
+                units[i].Brain.OnMoveOrder(slots[assignment[i]], facing);
         }
     }
 }

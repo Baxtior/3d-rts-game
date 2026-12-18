@@ -76,7 +76,8 @@ namespace LineOfFire.Visibility
                 for (int j = 0; j < units.Count; j++)
                 {
                     Unit target = units[j];
-                    if (!observer.IsEnemyOf(target) || !target.IsAlive) continue;
+                    // Раненых тоже видно: они лежат на поле боя.
+                    if (!observer.IsEnemyOf(target) || target.IsDead) continue;
                     if (set.Contains(target.Id)) continue; // уже видит кто-то другой
                     if ((target.transform.position - observer.transform.position).sqrMagnitude > rangeSqr) continue;
                     if (LineOfSight.Check(observer, target)) set.Add(target.Id);

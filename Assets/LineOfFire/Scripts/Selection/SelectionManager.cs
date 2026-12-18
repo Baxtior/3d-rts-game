@@ -51,7 +51,14 @@ namespace LineOfFire.Selection
             if (cam == null) cam = Camera.main;
             if (cam == null) return;
 
-            selected.RemoveAll(u => u == null || !u.isActiveAndEnabled);
+            // Раненые и погибшие выпадают из выделения.
+            for (int i = selected.Count - 1; i >= 0; i--)
+            {
+                Unit u = selected[i];
+                if (u != null && u.isActiveAndEnabled && u.IsAlive) continue;
+                if (u != null) u.SetSelected(false);
+                selected.RemoveAt(i);
+            }
 
             HandleLeftMouse();
             HandleRightMouse();
@@ -89,7 +96,7 @@ namespace LineOfFire.Selection
 
             if (!additive) ClearSelection();
 
-            if (hitUnit != null && hitUnit.OwnerId == localPlayerId)
+            if (hitUnit != null && hitUnit.IsAlive && hitUnit.OwnerId == localPlayerId)
             {
                 if (additive && hitUnit.IsSelected) Deselect(hitUnit);
                 else Select(hitUnit);
@@ -104,7 +111,7 @@ namespace LineOfFire.Selection
 
             foreach (Unit u in Unit.All)
             {
-                if (u.OwnerId != localPlayerId) continue;
+                if (u.OwnerId != localPlayerId || !u.IsAlive) continue;
                 Vector3 sp = cam.WorldToScreenPoint(u.transform.position + Vector3.up * 0.9f);
                 if (sp.z > 0f && rect.Contains(sp)) Select(u);
             }
@@ -141,7 +148,7 @@ namespace LineOfFire.Selection
 
             // ПКМ по видимому врагу — атака.
             Unit enemy = UnitUnderCursor(GameInput.MousePosition);
-            if (enemy != null && enemy.OwnerId != localPlayerId && VisibilitySystem.IsVisibleTo(localPlayerId, enemy))
+            if (enemy != null && enemy.IsAlive && enemy.OwnerId != localPlayerId && VisibilitySystem.IsVisibleTo(localPlayerId, enemy))
             {
                 CommandBus.Issue(new AttackCommand(localPlayerId, ids, enemy.Id));
                 MoveMarker.Spawn(enemy.transform.position, new Color(1f, 0.3f, 0.25f));
@@ -203,7 +210,7 @@ namespace LineOfFire.Selection
                 {
                     if (!GameInput.ShiftHeld) ClearSelection();
                     foreach (int id in ids)
-                        if (Unit.TryGet(id, out Unit u)) Select(u);
+                        if (Unit.TryGet(id, out Unit u) && u.IsAlive) Select(u);
                 }
             }
         }

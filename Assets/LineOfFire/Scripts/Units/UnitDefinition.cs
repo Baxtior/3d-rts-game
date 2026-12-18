@@ -16,6 +16,7 @@ namespace LineOfFire.Units
         [Tooltip("Шанс попадания вблизи, 0..1")] public float accuracy = 0.55f;
         [Tooltip("Множитель точности при стрельбе на ходу")] public float moveAccuracy = 0.5f;
         [Tooltip("Множитель урона по бронированной цели")] public float vsArmor = 0.02f;
+        [Tooltip("Подавление цели за выстрел (из 100)")] public float suppression = 6f;
         public Color tracerColor = new Color(1f, 0.85f, 0.4f);
 
         public WeaponStats Clone() => (WeaponStats)MemberwiseClone();
@@ -31,6 +32,7 @@ namespace LineOfFire.Units
         public string displayName = "Стрелок";
         public bool isVehicle;
         public bool isArmored;
+        [Tooltip("Медик: поднимает раненых своей стороны")] public bool isMedic;
         public float maxHealth = 100f;
         [Tooltip("Дальность обзора, м")] public float sightRange = 60f;
         [Tooltip("Высота глаз / прицела, м")] public float eyeHeight = 1.6f;
@@ -51,7 +53,8 @@ namespace LineOfFire.Units
             weapon = new WeaponStats
             {
                 name = "Автомат", range = 50f, damage = 25f, burstSize = 3,
-                shotInterval = 0.12f, burstPause = 1.6f, accuracy = 0.5f, moveAccuracy = 0.5f, vsArmor = 0.02f
+                shotInterval = 0.12f, burstPause = 1.6f, accuracy = 0.5f, moveAccuracy = 0.5f, vsArmor = 0.02f,
+                suppression = 6f
             }
         };
 
@@ -64,7 +67,23 @@ namespace LineOfFire.Units
             weapon = new WeaponStats
             {
                 name = "Пулемёт", range = 70f, damage = 18f, burstSize = 8,
-                shotInterval = 0.09f, burstPause = 2.2f, accuracy = 0.35f, moveAccuracy = 0.15f, vsArmor = 0.05f
+                shotInterval = 0.09f, burstPause = 2.2f, accuracy = 0.35f, moveAccuracy = 0.15f, vsArmor = 0.05f,
+                suppression = 12f
+            }
+        };
+
+        public static UnitDefinition Medic => new UnitDefinition
+        {
+            displayName = "Медик",
+            isMedic = true,
+            maxHealth = 100f,
+            sightRange = 55f,
+            speed = 5f,
+            weapon = new WeaponStats
+            {
+                name = "Пистолет", range = 25f, damage = 15f, burstSize = 2,
+                shotInterval = 0.3f, burstPause = 1.5f, accuracy = 0.4f, moveAccuracy = 0.4f, vsArmor = 0f,
+                suppression = 2f
             }
         };
 
@@ -83,6 +102,7 @@ namespace LineOfFire.Units
             {
                 name = "Автоматическая пушка 30 мм", range = 80f, damage = 45f, burstSize = 3,
                 shotInterval = 0.3f, burstPause = 2.5f, accuracy = 0.45f, moveAccuracy = 0.8f, vsArmor = 0.6f,
+                suppression = 22f,
                 tracerColor = new Color(1f, 0.55f, 0.2f)
             }
         };

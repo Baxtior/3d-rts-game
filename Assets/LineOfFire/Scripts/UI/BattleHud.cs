@@ -37,15 +37,23 @@ namespace LineOfFire.UI
                 bigStyle = new GUIStyle(style) { fontSize = 48, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
             }
 
-            int own = 0, enemySeen = 0;
+            int own = 0, enemySeen = 0, inCover = 0, pinned = 0, wounded = 0;
             foreach (var u in Unit.All)
             {
-                if (!u.IsAlive) continue;
-                if (u.OwnerId == localPlayerId) own++;
-                else if (u.RenderVisible) enemySeen++;
+                if (u.OwnerId == localPlayerId)
+                {
+                    if (u.IsWounded) { wounded++; continue; }
+                    if (!u.IsAlive) continue;
+                    own++;
+                    if (u.Brain != null && u.Brain.InCover) inCover++;
+                    if (u.SuppressionState != SuppressionState.Normal) pinned++;
+                }
+                else if (u.IsAlive && u.RenderVisible) enemySeen++;
             }
 
-            GUI.Label(new Rect(12, 8, 600, 24), $"Свои: {own}   Противник в поле зрения: {enemySeen}", style);
+            GUI.Label(new Rect(12, 8, 900, 24),
+                $"Свои в строю: {own}   в укрытии: {inCover}   прижаты огнём: {pinned}   ранены: {wounded}   " +
+                $"противник в поле зрения: {enemySeen}", style);
             GUI.Label(new Rect(12, 30, 900, 24),
                 "ЛКМ — выбрать, рамка — выделить, ПКМ — идти / атаковать, Ctrl+1..9 — группа", style);
 

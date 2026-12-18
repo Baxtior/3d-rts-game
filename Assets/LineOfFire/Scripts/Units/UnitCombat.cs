@@ -26,6 +26,7 @@ namespace LineOfFire.Units
         float shotTimer;
         float retargetTimer;
         float repathTimer;
+        bool chasing;
 
         LineRenderer tracer;
         float tracerTimer;
@@ -61,7 +62,14 @@ namespace LineOfFire.Units
         }
 
         /// <summary>Сбросить приказ атаки (например, при приказе двигаться).</summary>
-        public void ClearOrders() => forcedTarget = null;
+        public void ClearOrders()
+        {
+            forcedTarget = null;
+            chasing = false;
+        }
+
+        /// <summary>Юнит сейчас сам сближается с целью приказа атаки.</summary>
+        public bool IsChasing => chasing;
 
         void Update()
         {
@@ -69,7 +77,15 @@ namespace LineOfFire.Units
             UpdateTracer(dt);
             if (!self.IsAlive) return;
 
-            if (forcedTarget != null && !forcedTarget.IsAlive) forcedTarget = null;
+            if (forcedTarget != null && !forcedTarget.IsAlive)
+            {
+                forcedTarget = null;
+                if (chasing)
+                {
+                    chasing = false;
+                    self.Stop();
+                }
+            }
             if (currentTarget != null && !currentTarget.IsAlive) currentTarget = null;
 
             retargetTimer -= dt;
@@ -129,7 +145,12 @@ namespace LineOfFire.Units
             if (currentTarget == forcedTarget)
             {
                 // В зоне поражения и видим цель — останавливаемся и стреляем.
-                if (self.IsMoving) self.Stop();
+                // Останавливаем только своё сближение, а не, например, перебежку в укрытие.
+                if (chasing)
+                {
+                    chasing = false;
+                    self.Stop();
+                }
                 return;
             }
 
@@ -137,7 +158,7 @@ namespace LineOfFire.Units
             if (repathTimer <= 0f)
             {
                 repathTimer = RepathInterval;
-                self.MoveTo(forcedTarget.transform.position);
+                if (self.MoveTo(forcedTarget.transform.position)) chasing = true;
             }
         }
 
@@ -178,10 +199,32 @@ namespace LineOfFire.Units
             }
             ShowTracer(from, to);
 
+            ApplySuppression(target);
+
             if (hit)
             {
                 float damage = weapon.damage * (target.IsArmored ? weapon.vsArmor : 1f);
                 target.TakeDamage(damage, self);
+            }
+        }
+
+        /// <summary>
+        /// Каждый выстрел, даже мимо, прижимает цель и бойцов рядом с ней.
+        /// За укрытием подавление вдвое слабее.
+        /// </summary>
+        void ApplySuppression(Unit target)
+        {
+            const float splashRadius = 3f;
+            foreach (Unit u in Unit.All)
+            {
+                if (!u.IsAlive || u.OwnerId != target.OwnerId) continue;
+                float d = (u.transform.position - target.transform.position).sqrMagnitude;
+                if (d > splashRadius * splashRadius) continue;
+
+                float amount = weapon.suppression * (u == target ? 1f : 0.4f);
+                float cover = CoverObject.GetProtection(u, self.EyePosition);
+                amount *= 1f - cover * 0.9f;
+                u.AddSuppression(amount, self);
             }
         }
 
@@ -193,6 +236,7 @@ namespace LineOfFire.Units
             // Чем дальше, тем хуже: на предельной дистанции 40% от точности вблизи.
             chance *= Mathf.Lerp(1f, 0.4f, Mathf.Clamp01(distance / weapon.range));
             if (self.IsMoving) chance *= weapon.moveAccuracy;
+            chance *= self.AccuracyFactor;
             if (target.IsMoving) chance *= 0.85f;
             // Технику проще поразить, чем пехоту.
             if (target.Definition.isVehicle) chance *= 1.6f;

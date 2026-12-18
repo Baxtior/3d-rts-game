@@ -26,13 +26,17 @@ namespace LineOfFire.Combat
 
         public void SetType(CoverType coverType) => type = coverType;
 
+        /// <summary>Насколько юнит защищён от стрелка, стоящего в точке shooterPosition.</summary>
+        public static float GetProtection(Unit target, Vector3 shooterPosition) =>
+            GetProtection(target.transform.position, shooterPosition);
+
         /// <summary>
-        /// Насколько цель защищена от стрелка, стоящего в точке shooterPosition.
+        /// Насколько точка на земле защищена от стрелка, стоящего в точке shooterPosition.
         /// 0 — открыта, 0.55 — за тяжёлым укрытием.
         /// </summary>
-        public static float GetProtection(Unit target, Vector3 shooterPosition)
+        public static float GetProtection(Vector3 groundPosition, Vector3 shooterPosition)
         {
-            Vector3 center = target.transform.position + Vector3.up * 0.8f;
+            Vector3 center = groundPosition + Vector3.up * 0.8f;
             Vector3 toShooter = shooterPosition - center;
             toShooter.y = 0f;
             if (toShooter.sqrMagnitude < 0.01f) return 0f;
@@ -47,7 +51,7 @@ namespace LineOfFire.Combat
 
                 Vector3 toCover = buffer[i].ClosestPoint(center) - center;
                 toCover.y = 0f;
-                // Боец "внутри" коллайдера — считаем, что прижат вплотную, укрытие засчитываем.
+                // Боец вплотную или "внутри" коллайдера — укрытие засчитываем.
                 if (toCover.sqrMagnitude < 0.0001f)
                 {
                     best = Mathf.Max(best, cover.Protection);

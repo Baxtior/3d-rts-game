@@ -6,6 +6,7 @@ using LineOfFire.Selection;
 using LineOfFire.UI;
 using LineOfFire.Units;
 using LineOfFire.Visibility;
+using System.Collections.Generic;
 using Unity.AI.Navigation;
 using UnityEngine;
 using UnityEngine.AI;
@@ -36,6 +37,7 @@ namespace LineOfFire.Bootstrap
         static readonly Color SelectionColor = new Color(0.3f, 1f, 0.4f);
 
         Transform environment;
+        readonly List<CoverObject> covers = new List<CoverObject>();
 
         void Awake()
         {
@@ -48,15 +50,18 @@ namespace LineOfFire.Bootstrap
             BuildTreeLine(new Vector3(-60f, 0f, -40f), new Vector3(70f, 0f, -55f), 26);
             BuildMidfieldCover();
             BakeNavMesh(ground);
+            CoverPoints.Generate(covers);
 
             // Игрок
-            SpawnGroup(UnitCatalog.Rifleman, Faction.Aegis, PlayerId, PlayerColor, new Vector3(-20f, 0f, -120f), 8);
+            SpawnGroup(UnitCatalog.Rifleman, Faction.Aegis, PlayerId, PlayerColor, new Vector3(-20f, 0f, -120f), 7);
+            SpawnGroup(UnitCatalog.Medic, Faction.Aegis, PlayerId, PlayerColor, new Vector3(-20f, 0f, -126f), 1);
             SpawnGroup(UnitCatalog.MachineGunner, Faction.Aegis, PlayerId, PlayerColor, new Vector3(20f, 0f, -120f), 4);
             SpawnGroup(UnitCatalog.Apc, Faction.Aegis, PlayerId, PlayerColor, new Vector3(0f, 0f, -140f), 1);
 
             // Противник: в обороне за мешками
             SpawnGroup(Renamed(UnitCatalog.Rifleman, "Мотострелок"), Faction.Monolith, EnemyId, EnemyColor,
-                new Vector3(0f, 0f, -3.8f), 8);
+                new Vector3(0f, 0f, -3.8f), 7);
+            SpawnGroup(UnitCatalog.Medic, Faction.Monolith, EnemyId, EnemyColor, new Vector3(0f, 0f, 1f), 1);
             SpawnGroup(UnitCatalog.MachineGunner, Faction.Monolith, EnemyId, EnemyColor, new Vector3(-16f, 0f, -4.5f), 1);
             SpawnGroup(UnitCatalog.MachineGunner, Faction.Monolith, EnemyId, EnemyColor, new Vector3(16f, 0f, -4.5f), 1);
 
@@ -130,7 +135,9 @@ namespace LineOfFire.Bootstrap
                 tree.transform.position = p + Vector3.up * 4f;
                 tree.transform.localScale = new Vector3(1.6f, 4f, 1.6f);
                 Paint(tree, TreeColor);
-                tree.AddComponent<CoverObject>().SetType(CoverType.Light);
+                var treeCover = tree.AddComponent<CoverObject>();
+                treeCover.SetType(CoverType.Light);
+                covers.Add(treeCover);
             }
         }
 
@@ -155,7 +162,9 @@ namespace LineOfFire.Bootstrap
             go.transform.position = basePosition + Vector3.up * (size.y / 2f);
             go.transform.localScale = size;
             Paint(go, color);
-            go.AddComponent<CoverObject>().SetType(cover);
+            var coverObject = go.AddComponent<CoverObject>();
+            coverObject.SetType(cover);
+            covers.Add(coverObject);
             return go;
         }
 
@@ -212,6 +221,18 @@ namespace LineOfFire.Bootstrap
                 gun.transform.localScale = new Vector3(0.15f, 0.15f, 1.1f);
                 gun.transform.localPosition = new Vector3(0.3f, 1.2f, 0.4f);
                 Paint(gun, new Color(0.1f, 0.1f, 0.1f));
+            }
+
+            // Медика отличаем белой повязкой.
+            if (def.isMedic)
+            {
+                GameObject band = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                band.name = "MedicBand";
+                DestroyImmediate(band.GetComponent<Collider>());
+                band.transform.SetParent(body.transform, false);
+                band.transform.localScale = new Vector3(1.05f, 0.08f, 1.05f);
+                band.transform.localPosition = new Vector3(0f, 0.35f, 0f);
+                Paint(band, Color.white);
             }
 
             // Коллайдер для клика мышью

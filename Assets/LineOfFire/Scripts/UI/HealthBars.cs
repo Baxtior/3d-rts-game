@@ -4,7 +4,12 @@ using UnityEngine;
 namespace LineOfFire.UI
 {
     /// <summary>
-    /// Полоски здоровья над юнитами: у выделенных и у раненых, если юнит виден.
+    /// Полоски над юнитами (только у видимых):
+    /// - здоровье — у выделенных и раненых;
+    /// - подавление (жёлтая → оранжевая) — когда боец под огнём;
+    /// - голубой квадрат слева — боец в укрытии;
+    /// - у раненого — "+" и красная полоска времени до гибели;
+    /// - у медика за работой — белая полоска прогресса.
     /// Сделано на OnGUI для простоты прототипа; позже заменим на UI Toolkit.
     /// </summary>
     public class HealthBars : MonoBehaviour
@@ -13,6 +18,7 @@ namespace LineOfFire.UI
         [SerializeField] int localPlayerId;
 
         static Texture2D white;
+        GUIStyle woundStyle;
 
         public void Init(Camera camera, int localPlayer)
         {
@@ -32,28 +38,71 @@ namespace LineOfFire.UI
         {
             if (cam == null) cam = Camera.main;
             if (cam == null || Event.current.type != EventType.Repaint) return;
+            if (woundStyle == null)
+            {
+                woundStyle = new GUIStyle(GUI.skin.label)
+                {
+                    fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter
+                };
+                woundStyle.normal.textColor = new Color(1f, 0.3f, 0.25f);
+            }
 
             foreach (Unit u in Unit.All)
             {
-                if (!u.IsAlive || !u.RenderVisible) continue;
-                bool damaged = u.Health < u.MaxHealth;
-                if (!u.IsSelected && !damaged) continue;
+                if (u.IsDead || !u.RenderVisible) continue;
+                bool own = u.OwnerId == localPlayerId;
 
-                Vector3 head = u.transform.position + Vector3.up * (u.Definition.height + 0.6f);
-                Vector3 sp = cam.WorldToScreenPoint(head);
+                float headHeight = u.IsWounded ? 0.8f : u.Definition.height + 0.6f;
+                Vector3 sp = cam.WorldToScreenPoint(u.transform.position + Vector3.up * headHeight);
                 if (sp.z <= 0f) continue;
 
                 float width = u.Definition.isVehicle ? 50f : 28f;
-                const float h = 4f;
-                var rect = new Rect(sp.x - width / 2f, Screen.height - sp.y, width, h);
-                float frac = u.Health / u.MaxHealth;
+                float x = sp.x - width / 2f;
+                float y = Screen.height - sp.y;
 
-                Draw(new Rect(rect.x - 1, rect.y - 1, rect.width + 2, rect.height + 2), new Color(0f, 0f, 0f, 0.7f));
-                Color fill = u.OwnerId == localPlayerId
+                if (u.IsWounded)
+                {
+                    GUI.Label(new Rect(sp.x - 10f, y - 20f, 20f, 20f), "+", woundStyle);
+                    DrawBar(new Rect(x, y, width, 3f), u.BleedOutFraction, new Color(0.9f, 0.15f, 0.15f));
+                    continue;
+                }
+
+                bool damaged = u.Health < u.MaxHealth;
+                bool suppressed = u.Suppression > 5f;
+                bool treating = u.Brain != null && u.Brain.CurrentActivity == UnitBrain.Activity.Treating;
+                if (!u.IsSelected && !damaged && !suppressed && !treating) continue;
+
+                // Здоровье
+                float frac = u.Health / u.MaxHealth;
+                Color fill = own
                     ? Color.Lerp(new Color(0.9f, 0.2f, 0.15f), new Color(0.3f, 0.9f, 0.35f), frac)
                     : new Color(0.9f, 0.25f, 0.2f);
-                Draw(new Rect(rect.x, rect.y, rect.width * frac, rect.height), fill);
+                DrawBar(new Rect(x, y, width, 4f), frac, fill);
+
+                // Подавление
+                if (suppressed)
+                {
+                    float s = u.Suppression / 100f;
+                    Color sc = u.SuppressionState == SuppressionState.Normal
+                        ? new Color(1f, 0.9f, 0.3f)
+                        : u.SuppressionState == SuppressionState.Pinned ? new Color(1f, 0.6f, 0.15f) : new Color(1f, 0.3f, 0.1f);
+                    DrawBar(new Rect(x, y + 6f, width, 3f), s, sc);
+                }
+
+                // Укрытие
+                if (own && u.Brain != null && u.Brain.InCover)
+                    Draw(new Rect(x - 8f, y - 1f, 6f, 6f), new Color(0.4f, 0.85f, 1f));
+
+                // Медик работает
+                if (treating)
+                    DrawBar(new Rect(x, y - 6f, width, 3f), u.Brain.TreatProgress, Color.white);
             }
+        }
+
+        static void DrawBar(Rect r, float fraction, Color color)
+        {
+            Draw(new Rect(r.x - 1, r.y - 1, r.width + 2, r.height + 2), new Color(0f, 0f, 0f, 0.7f));
+            Draw(new Rect(r.x, r.y, r.width * Mathf.Clamp01(fraction), r.height), color);
         }
 
         static void Draw(Rect r, Color c)

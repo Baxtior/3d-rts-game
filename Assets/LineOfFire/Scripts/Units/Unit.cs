@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using LineOfFire.Core;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -12,14 +13,29 @@ namespace LineOfFire.Units
         Syndicate   // «Синдикат»
     }
 
+    /// <summary>Насколько боец прижат огнём.</summary>
+    public enum SuppressionState
+    {
+        Normal,     // < 40: воюет как обычно
+        Pinned,     // 40–80: прижат, стреляет и двигается хуже
+        Suppressed  // ≥ 80: подавлен, ползёт и почти не попадает
+    }
+
     /// <summary>
-    /// Любой управляемый юнит: боец, машина. Движение, здоровье, видимость, выделение.
+    /// Любой управляемый юнит: боец, машина. Движение, здоровье, подавление, ранение, видимость, выделение.
     /// У каждого юнита есть числовой Id — приказы ссылаются на юниты по Id,
     /// чтобы позже их можно было передавать по сети.
     /// </summary>
     [RequireComponent(typeof(NavMeshAgent))]
     public class Unit : MonoBehaviour
     {
+        public const float PinnedThreshold = 40f;
+        public const float SuppressedThreshold = 80f;
+        const float SuppressionDecayDelay = 1.5f;
+        const float SuppressionDecayPerSecond = 18f;
+        const float BleedOutSeconds = 60f;
+        const float WoundChance = 0.75f;
+
         static int nextId = 1;
         static readonly List<Unit> all = new List<Unit>();
         static readonly Dictionary<int, Unit> byId = new Dictionary<int, Unit>();
@@ -48,8 +64,17 @@ namespace LineOfFire.Units
 
         NavMeshAgent agent;
         UnitCombat combat;
+        UnitBrain brain;
         Renderer[] renderers = Array.Empty<Renderer>();
         bool renderVisible = true;
+
+        Transform body;
+        Vector3 bodyPosition;
+        Quaternion bodyRotation;
+        Vector3 bodyScale;
+
+        float lastSuppressedTime = -100f;
+        bool hasBeenWounded;
 
         public int Id { get; private set; }
         public UnitDefinition Definition => definition;
@@ -57,19 +82,41 @@ namespace LineOfFire.Units
         public Faction Faction => faction;
         public int OwnerId => ownerId;
         public bool IsSelected { get; private set; }
-        public bool IsAlive => Health > 0f;
+
+        /// <summary>Юнит в строю: не ранен и не погиб. Только такие юниты стреляют, видят и слушают приказы.</summary>
+        public bool IsAlive => !IsDead && !IsWounded;
+        public bool IsDead { get; private set; }
+        public bool IsWounded { get; private set; }
+        /// <summary>Сколько секунд раненый ещё продержится без медика.</summary>
+        public float BleedOutRemaining { get; private set; }
+        public float BleedOutFraction => BleedOutRemaining / BleedOutSeconds;
+
         public bool IsArmored => definition.isArmored;
         public float Health { get; private set; }
         public float MaxHealth => definition.maxHealth;
         public float SightRange => definition.sightRange;
+
+        /// <summary>Подавление 0..100.</summary>
+        public float Suppression { get; private set; }
+        public SuppressionState SuppressionState =>
+            Suppression >= SuppressedThreshold ? SuppressionState.Suppressed :
+            Suppression >= PinnedThreshold ? SuppressionState.Pinned : SuppressionState.Normal;
+
         public NavMeshAgent Agent => agent;
         public UnitCombat Combat => combat;
+        public UnitBrain Brain => brain;
         public bool IsMoving => agent != null && agent.velocity.sqrMagnitude > 0.25f;
 
-        /// <summary>Точка, откуда юнит смотрит и стреляет, и куда целятся в него.</summary>
-        public Vector3 EyePosition => transform.position + Vector3.up * definition.eyeHeight;
+        /// <summary>Последний, кто по нам стрелял, и когда.</summary>
+        public Unit LastAttacker { get; private set; }
+        public float LastAttackedTime { get; private set; } = -100f;
 
-        /// <summary>Событие: юнит получил урон (amount, attacker). Пригодится для подавления.</summary>
+        /// <summary>Точка, откуда юнит смотрит и стреляет, и куда целятся в него.</summary>
+        public Vector3 EyePosition => transform.position + Vector3.up * EyeHeight;
+
+        float EyeHeight => SuppressionState == SuppressionState.Suppressed ? 0.6f : definition.eyeHeight;
+
+        /// <summary>Событие: юнит получил урон (amount, attacker).</summary>
         public event Action<float, Unit> Damaged;
 
         public void Configure(UnitDefinition def, Faction unitFaction, int owner, GameObject marker)
@@ -91,6 +138,17 @@ namespace LineOfFire.Units
             combat = GetComponent<UnitCombat>();
             if (combat == null) combat = gameObject.AddComponent<UnitCombat>();
             combat.Configure(def.weapon);
+
+            brain = GetComponent<UnitBrain>();
+            if (brain == null) brain = gameObject.AddComponent<UnitBrain>();
+
+            body = transform.Find("Body");
+            if (body != null)
+            {
+                bodyPosition = body.localPosition;
+                bodyRotation = body.localRotation;
+                bodyScale = body.localScale;
+            }
 
             // Только меши: трассеры (LineRenderer) управляются стрельбой сами.
             renderers = GetComponentsInChildren<MeshRenderer>(true);
@@ -116,6 +174,139 @@ namespace LineOfFire.Units
             byId.Remove(Id);
         }
 
+        void Update()
+        {
+            float dt = Time.deltaTime;
+
+            if (IsWounded)
+            {
+                BleedOutRemaining -= dt;
+                if (BleedOutRemaining <= 0f) Die();
+                return;
+            }
+            if (IsDead) return;
+
+            if (Suppression > 0f && Time.time - lastSuppressedTime > SuppressionDecayDelay)
+                Suppression = Mathf.Max(0f, Suppression - SuppressionDecayPerSecond * dt);
+
+            agent.speed = definition.speed * SpeedFactor;
+            UpdatePose();
+        }
+
+        /// <summary>Множитель скорости от подавления.</summary>
+        public float SpeedFactor
+        {
+            get
+            {
+                if (definition.isVehicle) return 1f;
+                switch (SuppressionState)
+                {
+                    case SuppressionState.Suppressed: return 0.3f;
+                    case SuppressionState.Pinned: return 0.6f;
+                    default: return 1f;
+                }
+            }
+        }
+
+        /// <summary>Множитель точности от подавления.</summary>
+        public float AccuracyFactor
+        {
+            get
+            {
+                switch (SuppressionState)
+                {
+                    case SuppressionState.Suppressed: return 0.25f;
+                    case SuppressionState.Pinned: return 0.6f;
+                    default: return 1f;
+                }
+            }
+        }
+
+        // ---------- Подавление ----------
+
+        public void AddSuppression(float amount, Unit attacker)
+        {
+            if (!IsAlive || definition.isVehicle || amount <= 0f) return;
+            Suppression = Mathf.Clamp(Suppression + amount, 0f, 100f);
+            lastSuppressedTime = Time.time;
+            if (attacker != null)
+            {
+                LastAttacker = attacker;
+                LastAttackedTime = Time.time;
+            }
+        }
+
+        // ---------- Урон, ранение, гибель ----------
+
+        public void TakeDamage(float amount, Unit attacker)
+        {
+            if (!IsAlive || amount <= 0f) return;
+            Health = Mathf.Max(0f, Health - amount);
+            if (attacker != null)
+            {
+                LastAttacker = attacker;
+                LastAttackedTime = Time.time;
+            }
+            Damaged?.Invoke(amount, attacker);
+            if (Health > 0f) return;
+
+            // Пехота сначала ранена (один раз за бой), техника уничтожается сразу.
+            if (!definition.isVehicle && !hasBeenWounded && SimRandom.Chance(WoundChance)) BecomeWounded();
+            else Die();
+        }
+
+        void BecomeWounded()
+        {
+            IsWounded = true;
+            hasBeenWounded = true;
+            BleedOutRemaining = BleedOutSeconds;
+            Suppression = 0f;
+            Stop();
+            SetSelected(false);
+            if (body != null)
+            {
+                // Лежит на земле.
+                body.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                body.localPosition = new Vector3(0f, 0.3f, 0f);
+                body.localScale = bodyScale;
+            }
+        }
+
+        /// <summary>Медик поднял раненого.</summary>
+        public void Revive(float health)
+        {
+            if (!IsWounded) return;
+            IsWounded = false;
+            Health = Mathf.Clamp(health, 1f, definition.maxHealth);
+            if (body != null)
+            {
+                body.localRotation = bodyRotation;
+                body.localPosition = bodyPosition;
+            }
+        }
+
+        void Die()
+        {
+            if (IsDead) return;
+            IsDead = true;
+            IsWounded = false;
+            Died?.Invoke(this);
+            Destroy(gameObject);
+        }
+
+        /// <summary>Подавленный боец пригибается к земле.</summary>
+        void UpdatePose()
+        {
+            if (body == null || definition.isVehicle) return;
+            float crouch = SuppressionState == SuppressionState.Suppressed ? 0.45f
+                         : SuppressionState == SuppressionState.Pinned ? 0.75f : 1f;
+            Vector3 targetScale = new Vector3(bodyScale.x, bodyScale.y * crouch, bodyScale.z);
+            body.localScale = Vector3.Lerp(body.localScale, targetScale, 8f * Time.deltaTime);
+            body.localPosition = new Vector3(bodyPosition.x, bodyPosition.y * (body.localScale.y / bodyScale.y), bodyPosition.z);
+        }
+
+        // ---------- Выделение и видимость ----------
+
         public void SetSelected(bool selected)
         {
             IsSelected = selected;
@@ -138,25 +329,12 @@ namespace LineOfFire.Units
 
         public bool RenderVisible => renderVisible;
 
-        public void TakeDamage(float amount, Unit attacker)
-        {
-            if (!IsAlive || amount <= 0f) return;
-            Health = Mathf.Max(0f, Health - amount);
-            Damaged?.Invoke(amount, attacker);
-            if (Health <= 0f) Die();
-        }
-
-        void Die()
-        {
-            // Пока юнит просто исчезает. По плану (недели 5–6) боец сначала будет ранен,
-            // и его сможет вынести медик.
-            Died?.Invoke(this);
-            Destroy(gameObject);
-        }
+        // ---------- Движение ----------
 
         /// <summary>Идти в точку. Если точка вне навигационной сетки, берётся ближайшая допустимая.</summary>
         public bool MoveTo(Vector3 destination)
         {
+            if (IsWounded || IsDead) return false;
             if (agent == null || !agent.isOnNavMesh) return false;
             if (NavMesh.SamplePosition(destination, out NavMeshHit hit, 6f, NavMesh.AllAreas))
             {
@@ -164,6 +342,17 @@ namespace LineOfFire.Units
                 return agent.SetDestination(hit.position);
             }
             return false;
+        }
+
+        /// <summary>Дошёл ли юнит до цели текущего пути.</summary>
+        public bool HasArrived
+        {
+            get
+            {
+                if (agent == null || !agent.isOnNavMesh) return true;
+                if (agent.pathPending) return false;
+                return agent.remainingDistance <= agent.stoppingDistance + 0.3f;
+            }
         }
 
         public void Stop()
