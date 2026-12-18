@@ -27,7 +27,8 @@ namespace LineOfFire.Units
             GoingToPatient,
             Treating,
             Entering,
-            Digging
+            Digging,
+            Dodging
         }
 
         const float ThinkInterval = 0.5f;
@@ -48,6 +49,10 @@ namespace LineOfFire.Units
         const int MaxCoverReturns = 2;
         /// <summary>Недоступную точку укрытия боец не выбирает столько секунд.</summary>
         const float BadCoverMemory = 30f;
+        // Уход из-под техники.
+        const float DodgeCheckInterval = 0.2f;
+        const float DodgeLookAhead = 2.5f;   // на сколько секунд вперёд смотрим на путь машины
+        const float DodgeMaxTime = 3f;
 
         // Какой медик к какому раненому идёт: чтобы двое не бежали к одному.
         static readonly Dictionary<int, int> patientToMedic = new Dictionary<int, int>();
@@ -76,6 +81,10 @@ namespace LineOfFire.Units
         float coverMoveLimit;
         int coverReturns;
         readonly Dictionary<CoverPoint, float> badCover = new Dictionary<CoverPoint, float>();
+
+        float dodgeCheckTimer;
+        float dodgeTime;
+        Activity activityBeforeDodge;
 
         public Activity CurrentActivity => activity;
         public bool InCover => activity == Activity.InCover;
@@ -217,6 +226,21 @@ namespace LineOfFire.Units
                 return;
             }
 
+            if (self.IsInfantry)
+            {
+                if (activity == Activity.Dodging)
+                {
+                    UpdateDodge(dt);
+                    return;
+                }
+                dodgeCheckTimer -= dt;
+                if (dodgeCheckTimer <= 0f)
+                {
+                    dodgeCheckTimer = DodgeCheckInterval;
+                    if (TryDodgeVehicle()) return;
+                }
+            }
+
             if (activity == Activity.Entering)
             {
                 UpdateEntering(dt);
@@ -311,6 +335,90 @@ namespace LineOfFire.Units
             float radius = self.Combat.ForcedTarget != null ? AttackCoverRadius
                          : underFire ? UnderFireCoverRadius : IdleCoverRadius;
             TrySeekCover(transform.position, radius);
+        }
+
+        // ---------- Уход из-под техники ----------
+
+        /// <summary>
+        /// Смотрим на едущую технику рядом (и чужую, и свою): если её путь на ближайшие секунды
+        /// проходит через бойца — отскакиваем в сторону, поперёк её движения.
+        /// Прижатый огнём боец реагирует хуже: иногда не успевает.
+        /// </summary>
+        bool TryDodgeVehicle()
+        {
+            Vector3 pos = transform.position;
+            foreach (Unit v in Unit.All)
+            {
+                if (!v.Definition.isVehicle || v.IsDead || v.Agent == null || !v.Agent.enabled) continue;
+                Vector3 vel = v.Agent.velocity;
+                vel.y = 0f;
+                float speed = vel.magnitude;
+                if (speed < 1.2f) continue;
+                Vector3 rel = pos - v.transform.position;
+                rel.y = 0f;
+                float reach = speed * DodgeLookAhead + v.Definition.radius * 1.6f;
+                if (rel.sqrMagnitude > reach * reach) continue;
+
+                Vector3 dir = vel / speed;
+                float ahead = Vector3.Dot(rel, dir);
+                if (ahead < -v.Definition.radius) continue; // машина уже проехала
+                Vector3 side = Vector3.Cross(Vector3.up, dir);
+                float lateral = Vector3.Dot(rel, side);
+                float danger = v.Definition.radius * 0.75f + 1.5f;
+                if (Mathf.Abs(lateral) > danger) continue;
+
+                if (self.SuppressionState == SuppressionState.Suppressed && !SimRandom.Chance(0.4f)) return false;
+                if (self.SuppressionState == SuppressionState.Pinned && !SimRandom.Chance(0.75f)) return false;
+
+                // Отскок в ту сторону, где боец уже стоит относительно оси машины.
+                float sign = lateral >= 0f ? 1f : -1f;
+                Vector3 target = pos + side * sign * (danger + 2.5f - Mathf.Abs(lateral)) + dir * 1f;
+                if (!self.MoveTo(target))
+                {
+                    // В эту сторону некуда — пробуем в другую.
+                    target = pos - side * sign * (danger + 2.5f + Mathf.Abs(lateral));
+                    if (!self.MoveTo(target)) return false;
+                }
+                if (activity != Activity.Dodging) activityBeforeDodge = activity;
+                if (activity == Activity.InCover || activity == Activity.MovingToCover) ReleaseCover();
+                activity = Activity.Dodging;
+                dodgeTime = 0f;
+                return true;
+            }
+            return false;
+        }
+
+        void UpdateDodge(float dt)
+        {
+            dodgeTime += dt;
+            if (!self.HasArrived && dodgeTime < DodgeMaxTime) return;
+
+            // Отскочили — возвращаемся к тому, чем были заняты.
+            switch (activityBeforeDodge)
+            {
+                case Activity.MovingByOrder:
+                    activity = self.MoveTo(orderDestination) ? Activity.MovingByOrder : Activity.Idle;
+                    break;
+                case Activity.Entering:
+                    activity = enterTarget != null ? Activity.Entering : Activity.Idle;
+                    enterRepathTimer = 0f;
+                    break;
+                case Activity.Digging:
+                    activity = digTarget != null ? Activity.Digging : Activity.Idle;
+                    digRepathTimer = 0f;
+                    break;
+                case Activity.GoingToPatient:
+                case Activity.Treating:
+                    ReleasePatient();
+                    activity = Activity.Idle;
+                    break;
+                default:
+                    activity = Activity.Idle;
+                    searchCooldown = 0f; // сразу ищем укрытие на новом месте
+                    break;
+            }
+            // Сразу проверяем снова: машина может ехать дальше на нас.
+            dodgeCheckTimer = 0f;
         }
 
         // ---------- Вход в здание / машину ----------
