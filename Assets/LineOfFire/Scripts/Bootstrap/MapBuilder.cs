@@ -140,7 +140,7 @@ namespace LineOfFire.Bootstrap
         }
 
         /// <summary>
-        /// Текстура земли "Rocky Trail 02" (Poly Haven, CC0) из Resources/Textures/Ground
+        /// Текстура земли "Forest Ground 05" (Poly Haven, CC0) из Resources/Textures/Ground
         /// с шейдером без видимых повторов. Нет текстуры или шейдера — земля однотонная.
         /// </summary>
         static Material GroundMaterial() => TexturedMaterial("Ground", 6f, 17f, 0.18f);
