@@ -42,6 +42,12 @@ namespace LineOfFire.Units
         const float TreatSeconds = 5f;
         const float ReviveHealth = 35f;
         const float AssumedThreatDistance = 50f;
+        /// <summary>Дальше этого от точки укрытия — значит, до неё не дошли или нас оттолкнули.</summary>
+        const float CoverTolerance = 1.5f;
+        /// <summary>Сколько раз возвращаться в укрытие, если нас из него вытолкнули.</summary>
+        const int MaxCoverReturns = 2;
+        /// <summary>Недоступную точку укрытия боец не выбирает столько секунд.</summary>
+        const float BadCoverMemory = 30f;
 
         // Какой медик к какому раненому идёт: чтобы двое не бежали к одному.
         static readonly Dictionary<int, int> patientToMedic = new Dictionary<int, int>();
@@ -64,6 +70,12 @@ namespace LineOfFire.Units
 
         UnitContainer enterTarget;
         float enterRepathTimer;
+
+        // Защита от «метаний»: время в пути к укрытию, возвраты в него и точки, до которых не дойти.
+        float coverMoveTime;
+        float coverMoveLimit;
+        int coverReturns;
+        readonly Dictionary<CoverPoint, float> badCover = new Dictionary<CoverPoint, float>();
 
         public Activity CurrentActivity => activity;
         public bool InCover => activity == Activity.InCover;
@@ -237,19 +249,44 @@ namespace LineOfFire.Units
 
                 case Activity.MovingToCover:
                     if (cover == null) { activity = Activity.Idle; return; }
+                    coverMoveTime += dt;
                     if (self.HasArrived)
                     {
+                        // Дошли, но не туда: точка за препятствием или вне навигационной сетки.
+                        if ((transform.position - cover.Position).sqrMagnitude > CoverTolerance * CoverTolerance * 4f)
+                        {
+                            GiveUpCover();
+                            return;
+                        }
                         activity = Activity.InCover;
                         recheckTimer = RecheckCoverInterval;
+                    }
+                    else if (coverMoveTime > coverMoveLimit)
+                    {
+                        // Застряли по дороге (затолкали, путь перекрыт) — эту точку бросаем.
+                        GiveUpCover();
                     }
                     return;
 
                 case Activity.InCover:
-                    // Нас увели из укрытия (например, сближение по приказу атаки).
-                    if (cover == null || (transform.position - cover.Position).sqrMagnitude > 2.5f * 2.5f)
+                    if (cover == null)
                     {
-                        ReleaseCover();
                         activity = Activity.Idle;
+                        return;
+                    }
+                    // Нас вытолкнули из укрытия (проезжала техника, толкались свои) — пару раз возвращаемся,
+                    // потом ищем другое место, а не бегаем туда-сюда.
+                    if ((transform.position - cover.Position).sqrMagnitude > 2.5f * 2.5f)
+                    {
+                        if (coverReturns < MaxCoverReturns && self.MoveTo(cover.Position))
+                        {
+                            coverReturns++;
+                            StartCoverMove(cover.Position);
+                        }
+                        else
+                        {
+                            GiveUpCover();
+                        }
                         return;
                     }
                     recheckTimer -= dt;
@@ -313,7 +350,9 @@ namespace LineOfFire.Units
 
             Vector3 threat = ThreatPosition();
             Unit mustSee = self.Combat.ForcedTarget;
-            CoverPoint best = CoverPoints.FindBest(self, around, radius, threat, mustSee);
+            CleanBadCover();
+            CoverPoint best = CoverPoints.FindBest(self, around, radius, threat, mustSee,
+                                                   p => badCover.ContainsKey(p));
             if (best == null)
             {
                 searchCooldown = FailedSearchCooldown;
@@ -322,6 +361,7 @@ namespace LineOfFire.Units
 
             CoverPoints.Reserve(best, self);
             cover = best;
+            coverReturns = 0;
             if ((transform.position - best.Position).sqrMagnitude < 0.5f * 0.5f)
             {
                 activity = Activity.InCover;
@@ -329,13 +369,42 @@ namespace LineOfFire.Units
             }
             else if (self.MoveTo(best.Position))
             {
-                activity = Activity.MovingToCover;
+                StartCoverMove(best.Position);
             }
             else
             {
-                ReleaseCover();
-                searchCooldown = FailedSearchCooldown;
+                GiveUpCover();
             }
+        }
+
+        void StartCoverMove(Vector3 target)
+        {
+            activity = Activity.MovingToCover;
+            coverMoveTime = 0f;
+            // Запас по времени: вдвое дольше, чем идти по прямой, плюс 4 с на толкотню.
+            float distance = Vector3.Distance(transform.position, target);
+            coverMoveLimit = 4f + 2f * distance / Mathf.Max(1f, self.Definition.speed);
+        }
+
+        /// <summary>До укрытия не добраться: запоминаем точку как плохую и какое-то время стоим на месте.</summary>
+        void GiveUpCover()
+        {
+            if (cover != null) badCover[cover] = Time.time + BadCoverMemory;
+            ReleaseCover();
+            self.Stop();
+            activity = Activity.Idle;
+            searchCooldown = FailedSearchCooldown * 2f;
+        }
+
+        static readonly List<CoverPoint> expired = new List<CoverPoint>();
+
+        void CleanBadCover()
+        {
+            if (badCover.Count == 0) return;
+            expired.Clear();
+            foreach (var kv in badCover)
+                if (Time.time >= kv.Value) expired.Add(kv.Key);
+            foreach (CoverPoint p in expired) badCover.Remove(p);
         }
 
         void RecheckCover()

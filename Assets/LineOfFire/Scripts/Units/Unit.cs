@@ -245,7 +245,9 @@ namespace LineOfFire.Units
             agent.acceleration = def.isVehicle ? 6f : 20f;
             agent.angularSpeed = def.isVehicle ? 120f : 720f;
             agent.stoppingDistance = 0.2f;
-            agent.avoidancePriority = def.isVehicle ? 30 : 50;
+            // Один приоритет у всех: техника объезжает пехоту, а не расталкивает её
+            // (с более высоким приоритетом машина «не замечала» бойцов и тащила их перед собой).
+            agent.avoidancePriority = 50;
             if (def.isDrone)
             {
                 // Дрон летит над навигационной сеткой: тот же поиск пути, но на высоте и без толкотни с пехотой.

@@ -89,7 +89,8 @@ namespace LineOfFire.Combat
         /// <param name="radius">Радиус поиска, м.</param>
         /// <param name="threat">Откуда ждём огня.</param>
         /// <param name="mustSee">Если задан — из точки должна быть прямая видимость на этот юнит.</param>
-        public static CoverPoint FindBest(Unit unit, Vector3 around, float radius, Vector3 threat, Unit mustSee = null)
+        public static CoverPoint FindBest(Unit unit, Vector3 around, float radius, Vector3 threat, Unit mustSee = null,
+                                          System.Func<CoverPoint, bool> skip = null)
         {
             CoverPoint best = null;
             float bestScore = float.MinValue;
@@ -99,6 +100,7 @@ namespace LineOfFire.Combat
             foreach (CoverPoint p in points)
             {
                 if (p.Cover == null || !p.IsFreeFor(unit)) continue;
+                if (skip != null && skip(p)) continue;
                 float d = (p.Position - around).sqrMagnitude;
                 if (d > radiusSqr) continue;
 
