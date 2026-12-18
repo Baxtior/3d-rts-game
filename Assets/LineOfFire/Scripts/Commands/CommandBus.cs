@@ -111,6 +111,21 @@ namespace LineOfFire.Commands
         }
     }
 
+    /// <summary>Применить способность генерала в точке.</summary>
+    public readonly struct AbilityCommand
+    {
+        public readonly int PlayerId;
+        public readonly global::LineOfFire.Abilities.AbilityType Type;
+        public readonly Vector3 Position;
+
+        public AbilityCommand(int playerId, global::LineOfFire.Abilities.AbilityType type, Vector3 position)
+        {
+            PlayerId = playerId;
+            Type = type;
+            Position = position;
+        }
+    }
+
     /// <summary>Поставить юнита в очередь найма постройки.</summary>
     public readonly struct ProduceCommand
     {
@@ -226,6 +241,15 @@ namespace LineOfFire.Commands
             Faction faction = hq != null ? hq.Faction : PlayerEconomy.Get(command.PlayerId).Faction;
             Vector3 facing = Quaternion.Euler(0f, command.Yaw, 0f) * Vector3.forward;
             UnitFactory.Create(def, faction, command.PlayerId, command.Position, facing, underConstruction: true);
+            return true;
+        }
+
+        /// <summary>На клиенте возвращает true сразу: проверит и выполнит хост.</summary>
+        public static bool Issue(AbilityCommand command)
+        {
+            if (!NetSession.IsClient)
+                return global::LineOfFire.Abilities.GeneralAbilities.TryActivate(command.PlayerId, command.Type, command.Position);
+            NetCommands.Send(command);
             return true;
         }
 

@@ -148,6 +148,7 @@ namespace LineOfFire.AI
             thinkTimer = settings.ThinkInterval;
             if (BattleRules.IsOver) return;
             Think();
+            TryArtillery();
         }
 
         void Think()
@@ -291,6 +292,53 @@ namespace LineOfFire.AI
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// Артудар ИИ: по скоплению хотя бы из 4 видимых врагов, если рядом нет своих.
+        /// Целится в бойца, вокруг которого больше всего его товарищей.
+        /// </summary>
+        void TryArtillery()
+        {
+            var type = global::LineOfFire.Abilities.AbilityType.Artillery;
+            if (!global::LineOfFire.Abilities.GeneralAbilities.CanUse(playerId, type)) return;
+            float radius = global::LineOfFire.Abilities.AbilityCatalog.Get(type).radius;
+            float r2 = radius * radius;
+
+            var visible = new List<Unit>();
+            foreach (Unit u in Unit.All)
+                if (u.OwnerId != playerId && u.IsTargetable && !u.IsDrone && !u.IsStructure &&
+                    VisibilitySystem.IsVisibleTo(playerId, u))
+                    visible.Add(u);
+
+            Unit best = null;
+            int bestCount = 3;
+            foreach (Unit c in visible)
+            {
+                int n = 0;
+                foreach (Unit o in visible)
+                {
+                    Vector3 d = o.transform.position - c.transform.position;
+                    if (d.x * d.x + d.z * d.z <= r2 * 0.5f) n++;
+                }
+                if (n > bestCount)
+                {
+                    best = c;
+                    bestCount = n;
+                }
+            }
+            if (best == null) return;
+
+            // Своих под снаряды не подставляем.
+            Vector3 target = best.transform.position;
+            float safe = radius + 6f;
+            foreach (Unit u in Unit.All)
+            {
+                if (u.OwnerId != playerId || u.IsDead || u.IsDrone) continue;
+                Vector3 d = u.transform.position - target;
+                if (d.x * d.x + d.z * d.z <= safe * safe) return;
+            }
+            CommandBus.Issue(new AbilityCommand(playerId, type, target));
         }
 
         /// <summary>ИИ видит хотя бы одну бронированную машину противника (честно, через туман войны).</summary>

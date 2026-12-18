@@ -35,6 +35,8 @@ namespace LineOfFire.Combat
             Vector3 dir = to - from;
             float distance = dir.magnitude;
             if (distance < 0.01f) return true;
+            // Дымовая завеса закрывает обзор так же, как стена.
+            if (global::LineOfFire.Abilities.SmokeCloud.Blocks(from, to)) return false;
 
             int count = Physics.RaycastNonAlloc(from, dir / distance, hits, distance, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)

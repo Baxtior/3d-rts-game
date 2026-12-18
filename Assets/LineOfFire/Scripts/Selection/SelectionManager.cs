@@ -64,7 +64,7 @@ namespace LineOfFire.Selection
             }
 
             // Пока ставим постройку, мышью управляет BuildPlacement.
-            if (BuildPlacement.ConsumedClick)
+            if (BuildPlacement.ConsumedClick || global::LineOfFire.UI.GeneralPanel.ConsumedClick)
             {
                 tracking = false;
                 dragging = false;

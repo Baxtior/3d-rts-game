@@ -97,6 +97,25 @@ namespace LineOfFire.Visibility
                 }
             }
 
+            // Разведка с воздуха: всё в круге видно владельцу, даже за домами.
+            foreach (var zone in global::LineOfFire.Abilities.RevealZone.All)
+            {
+                if (!visibleByPlayer.TryGetValue(zone.Owner, out var set))
+                {
+                    set = new HashSet<int>();
+                    visibleByPlayer[zone.Owner] = set;
+                }
+                float r2 = zone.Radius * zone.Radius;
+                for (int j = 0; j < count; j++)
+                {
+                    Unit target = units[j];
+                    if (target.OwnerId == zone.Owner || target.IsDead) continue;
+                    if (target.IsInside && !target.Container.OccupantsTargetable) continue;
+                    Vector3 d = positions[j] - zone.Center;
+                    if (d.x * d.x + d.z * d.z <= r2) set.Add(target.Id);
+                }
+            }
+
             // Показ на экране для локального игрока.
             foreach (Unit u in units)
                 u.SetRenderVisible(IsVisibleTo(localPlayerId, u));

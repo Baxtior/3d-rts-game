@@ -21,7 +21,8 @@ namespace LineOfFire.Network
             Produce = 6,
             Cancel = 7,
             Rally = 8,
-            Fortify = 9
+            Fortify = 9,
+            Ability = 10
         }
 
         public static void Send(MoveCommand c) => Send(Kind.Move, w => { WriteIds(w, c.UnitIds); WriteVector(w, c.Target); });
@@ -32,6 +33,8 @@ namespace LineOfFire.Network
         public static void Send(ProduceCommand c) => Send(Kind.Produce, w => { w.Write(c.StructureId); w.Write(c.Key); });
         public static void Send(CancelProductionCommand c) => Send(Kind.Cancel, w => { w.Write(c.StructureId); w.Write(c.Index); });
         public static void Send(RallyCommand c) => Send(Kind.Rally, w => { WriteIds(w, c.StructureIds); WriteVector(w, c.Point); });
+
+        public static void Send(AbilityCommand c) => Send(Kind.Ability, w => { w.Write((byte)c.Type); WriteVector(w, c.Position); });
 
         public static void Send(FortifyCommand c) => Send(Kind.Fortify, w =>
         {
@@ -93,6 +96,13 @@ namespace LineOfFire.Network
                 case Kind.Rally:
                     CommandBus.Issue(new RallyCommand(playerId, ReadIds(r), ReadVector(r)));
                     break;
+                case Kind.Ability:
+                {
+                    var type = (global::LineOfFire.Abilities.AbilityType)r.ReadByte();
+                    if ((int)type > 2) break;
+                    CommandBus.Issue(new AbilityCommand(playerId, type, ReadVector(r)));
+                    break;
+                }
                 case Kind.Fortify:
                 {
                     int[] ids = ReadIds(r);

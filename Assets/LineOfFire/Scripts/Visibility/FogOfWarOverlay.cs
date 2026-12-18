@@ -77,6 +77,30 @@ namespace LineOfFire.Visibility
         /// (128×128 пикселей × 100 юнитов = 1,6 млн проверок раз в 0,2 с) — отсюда были рывки картинки.
         /// Теперь каждый юнит "закрашивает" только квадрат вокруг себя.
         /// </summary>
+        /// <summary>Открыть на текстуре тумана круг радиусом r вокруг точки p.</summary>
+        void Stamp(Vector3 p, float r, float cell)
+        {
+            float r2 = r * r;
+            // Квадрат пикселей, в который попадает круг обзора.
+            int x0 = Mathf.Max(0, Mathf.FloorToInt((p.x - r + mapHalfSize) / cell));
+            int x1 = Mathf.Min(resolution - 1, Mathf.FloorToInt((p.x + r + mapHalfSize) / cell));
+            int y0 = Mathf.Max(0, Mathf.FloorToInt((p.z - r + mapHalfSize) / cell));
+            int y1 = Mathf.Min(resolution - 1, Mathf.FloorToInt((p.z + r + mapHalfSize) / cell));
+
+            for (int y = y0; y <= y1; y++)
+            {
+                // Quad повёрнут на 90° по X: строка текстуры y соответствует мировой оси Z.
+                float dz = p.z - (-mapHalfSize + (y + 0.5f) * cell);
+                float dz2 = dz * dz;
+                int row = y * resolution;
+                for (int x = x0; x <= x1; x++)
+                {
+                    float dx = p.x - (-mapHalfSize + (x + 0.5f) * cell);
+                    if (dx * dx + dz2 <= r2) visibleNow[row + x] = true;
+                }
+            }
+        }
+
         void Redraw()
         {
             int n = resolution * resolution;
@@ -89,29 +113,10 @@ namespace LineOfFire.Visibility
             {
                 Unit unit = units[u];
                 if (unit.OwnerId != localPlayerId || !unit.IsAlive) continue;
-                Vector3 p = unit.transform.position;
-                float r = unit.SightRange;
-                float r2 = r * r;
-
-                // Квадрат пикселей, в который попадает круг обзора.
-                int x0 = Mathf.Max(0, Mathf.FloorToInt((p.x - r + mapHalfSize) / cell));
-                int x1 = Mathf.Min(resolution - 1, Mathf.FloorToInt((p.x + r + mapHalfSize) / cell));
-                int y0 = Mathf.Max(0, Mathf.FloorToInt((p.z - r + mapHalfSize) / cell));
-                int y1 = Mathf.Min(resolution - 1, Mathf.FloorToInt((p.z + r + mapHalfSize) / cell));
-
-                for (int y = y0; y <= y1; y++)
-                {
-                    // Quad повёрнут на 90° по X: строка текстуры y соответствует мировой оси Z.
-                    float dz = p.z - (-mapHalfSize + (y + 0.5f) * cell);
-                    float dz2 = dz * dz;
-                    int row = y * resolution;
-                    for (int x = x0; x <= x1; x++)
-                    {
-                        float dx = p.x - (-mapHalfSize + (x + 0.5f) * cell);
-                        if (dx * dx + dz2 <= r2) visibleNow[row + x] = true;
-                    }
-                }
+                Stamp(unit.transform.position, unit.SightRange, cell);
             }
+            foreach (var zone in global::LineOfFire.Abilities.RevealZone.All)
+                if (zone.Owner == localPlayerId) Stamp(zone.Center, zone.Radius, cell);
 
             for (int i = 0; i < n; i++)
             {

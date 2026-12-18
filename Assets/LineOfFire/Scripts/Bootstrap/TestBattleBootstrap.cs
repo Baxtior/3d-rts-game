@@ -114,6 +114,7 @@ namespace LineOfFire.Bootstrap
             selection.Init(cam, localPlayer);
             systems.AddComponent<BuildPlacement>().Init(cam, localPlayer);
             systems.AddComponent<EconomySystem>();
+            systems.AddComponent<global::LineOfFire.Abilities.AbilitySystem>();
             systems.AddComponent<BattleRules>().Init(PlayerId, EnemyId);
             EnemyCommander commander = null;
             if (mode == NetMode.Offline)
@@ -124,6 +125,7 @@ namespace LineOfFire.Bootstrap
             systems.AddComponent<HealthBars>().Init(cam, localPlayer);
             systems.AddComponent<BattleHud>().Init(localPlayer, commander);
             systems.AddComponent<BasePanel>().Init(selection, cam, localPlayer);
+            systems.AddComponent<GeneralPanel>().Init(cam, localPlayer);
             systems.AddComponent<ContainerLabels>().Init(cam, localPlayer);
             if (mode != NetMode.Offline) systems.AddComponent<NetStatusOverlay>();
             new GameObject("FogOfWar").AddComponent<FogOfWarOverlay>().Init(localPlayer, MapHalfSize);

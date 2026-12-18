@@ -12,7 +12,7 @@ namespace LineOfFire.Network
     /// <summary>Версия сетевого протокола: у хоста и клиента должна совпадать.</summary>
     public static class NetProtocolInfo
     {
-        public const int Version = 3;
+        public const int Version = 4;
     }
 
     /// <summary>Формат данных, общий для хоста и клиента.</summary>
@@ -41,6 +41,17 @@ namespace LineOfFire.Network
             Unit.Died += OnDied;
             UnitCombat.Fired += OnFired;
             Fortification.Created += OnFortCreated;
+            global::LineOfFire.Abilities.GeneralAbilities.Activated += OnAbility;
+        }
+
+        void OnAbility(int owner, global::LineOfFire.Abilities.AbilityType type, Vector3 position)
+        {
+            connection.Send(MessageType.AbilityFx, w =>
+            {
+                w.Write(owner);
+                w.Write((byte)type);
+                NetCommands.WriteVector(w, position);
+            });
         }
 
         void OnFortCreated(Fortification f)
@@ -61,6 +72,7 @@ namespace LineOfFire.Network
             Unit.Died -= OnDied;
             UnitCombat.Fired -= OnFired;
             Fortification.Created -= OnFortCreated;
+            global::LineOfFire.Abilities.GeneralAbilities.Activated -= OnAbility;
         }
 
         void OnSpawned(Unit u)
@@ -194,6 +206,9 @@ namespace LineOfFire.Network
                 w.Write(f.Id);
                 w.Write(f.Progress);
             }
+
+            // Очки командования и перезарядки способностей.
+            global::LineOfFire.Abilities.GeneralAbilities.WriteState(w);
         }
     }
 
@@ -222,6 +237,7 @@ namespace LineOfFire.Network
                         {
                             case MessageType.Spawn: ReadSpawn(r); break;
                             case MessageType.Death: ReadDeath(r); break;
+                            case MessageType.AbilityFx: ReadAbilityFx(r); break;
                             case MessageType.Shot: ReadShot(r); break;
                             case MessageType.Snapshot: ReadSnapshot(r); break;
                             case MessageType.FortSpawn: ReadFortSpawn(r); break;
@@ -350,6 +366,16 @@ namespace LineOfFire.Network
                 float progress = r.ReadSingle();
                 if (Fortification.TryGet(id, out Fortification f)) f.SetProgress(progress);
             }
+
+            global::LineOfFire.Abilities.GeneralAbilities.ReadState(r);
+        }
+
+        static void ReadAbilityFx(BinaryReader r)
+        {
+            int owner = r.ReadInt32();
+            var type = (global::LineOfFire.Abilities.AbilityType)r.ReadByte();
+            Vector3 pos = NetCommands.ReadVector(r);
+            if ((int)type <= 2) global::LineOfFire.Abilities.GeneralAbilities.SpawnEffect(owner, type, pos, simulate: false);
         }
 
         /// <summary>Посадка в дом или машину и выход — по данным хоста.</summary>
