@@ -53,6 +53,20 @@ namespace LineOfFire.Combat
             AddEdge(cover, new Vector3(minX, 0f, maxZ), new Vector3(minX, 0f, minZ));
         }
 
+        /// <summary>Точки внутри окопа — вдоль его оси, через 1.3 м.</summary>
+        public static void AddTrench(CoverObject cover, Vector3 center, Vector3 axis, float length)
+        {
+            if (cover == null) return;
+            int count = Mathf.Max(1, Mathf.FloorToInt((length - 1f) / Spacing));
+            for (int i = 0; i < count; i++)
+            {
+                float t = (i - (count - 1) / 2f) * Spacing;
+                Vector3 p = center + axis.normalized * t;
+                if (!NavMesh.SamplePosition(p, out NavMeshHit hit, 0.7f, NavMesh.AllAreas)) continue;
+                points.Add(new CoverPoint { Position = hit.position, Cover = cover });
+            }
+        }
+
         static void AddEdge(CoverObject cover, Vector3 from, Vector3 to)
         {
             float length = Vector3.Distance(from, to);

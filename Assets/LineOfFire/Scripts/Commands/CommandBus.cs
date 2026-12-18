@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using LineOfFire.Base;
 using LineOfFire.Containers;
 using LineOfFire.Economy;
+using LineOfFire.Fortifications;
 using LineOfFire.Network;
 using LineOfFire.Units;
 using UnityEngine;
@@ -83,6 +84,30 @@ namespace LineOfFire.Commands
             Key = key;
             Position = position;
             Yaw = yaw;
+        }
+    }
+
+    /// <summary>
+    /// Рыть окоп. FortificationId = 0 — заложить новый (Key, Position, Yaw),
+    /// иначе — помочь рыть уже заложенный свой окоп.
+    /// </summary>
+    public readonly struct FortifyCommand
+    {
+        public readonly int PlayerId;
+        public readonly int[] UnitIds;
+        public readonly string Key;
+        public readonly Vector3 Position;
+        public readonly float Yaw;
+        public readonly int FortificationId;
+
+        public FortifyCommand(int playerId, int[] unitIds, string key, Vector3 position, float yaw, int fortificationId = 0)
+        {
+            PlayerId = playerId;
+            UnitIds = unitIds;
+            Key = key ?? "";
+            Position = position;
+            Yaw = yaw;
+            FortificationId = fortificationId;
         }
     }
 
@@ -201,6 +226,37 @@ namespace LineOfFire.Commands
             Faction faction = hq != null ? hq.Faction : PlayerEconomy.Get(command.PlayerId).Faction;
             Vector3 facing = Quaternion.Euler(0f, command.Yaw, 0f) * Vector3.forward;
             UnitFactory.Create(def, faction, command.PlayerId, command.Position, facing, underConstruction: true);
+            return true;
+        }
+
+        public static bool Issue(FortifyCommand command)
+        {
+            if (!NetSession.IsClient) return Execute(command);
+            NetCommands.Send(command);
+            return true;
+        }
+
+        static bool Execute(FortifyCommand command)
+        {
+            var engineers = ResolveOwnUnits(command.PlayerId, command.UnitIds);
+            engineers.RemoveAll(u => !u.Definition.isEngineer || u.Brain == null);
+            if (engineers.Count == 0) return false;
+
+            Fortification target;
+            if (command.FortificationId > 0)
+            {
+                if (!Fortification.TryGet(command.FortificationId, out target)) return false;
+                if (target.OwnerId != command.PlayerId || target.IsComplete) return false;
+            }
+            else
+            {
+                FortificationDefinition def = FortificationCatalog.Get(command.Key);
+                if (def == null || !Fortification.IsValid(def, command.Position, command.Yaw)) return false;
+                if (!PlayerEconomy.TrySpendSupply(command.PlayerId, def.costSupply)) return false;
+                target = Fortification.Create(def, command.PlayerId, command.Position, command.Yaw);
+            }
+
+            foreach (Unit u in engineers) u.Brain.OnDigOrder(target);
             return true;
         }
 

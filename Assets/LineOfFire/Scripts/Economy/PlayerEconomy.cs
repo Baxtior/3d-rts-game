@@ -57,6 +57,14 @@ namespace LineOfFire.Economy
             return true;
         }
 
+        public static bool TrySpendSupply(int playerId, float amount)
+        {
+            Stock s = Get(playerId);
+            if (s.Supply < amount) return false;
+            s.Supply -= amount;
+            return true;
+        }
+
         public static void Refund(int playerId, UnitDefinition def)
         {
             if (def == null) return;

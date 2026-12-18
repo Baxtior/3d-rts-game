@@ -3,6 +3,7 @@ using LineOfFire.Base;
 using LineOfFire.Commands;
 using LineOfFire.Core;
 using LineOfFire.Economy;
+using LineOfFire.Fortifications;
 using LineOfFire.Selection;
 using LineOfFire.Units;
 using UnityEngine;
@@ -103,15 +104,53 @@ namespace LineOfFire.UI
 
             Unit structure = null;
             SupplyTruck truck = null;
+            var engineers = new List<Unit>();
             foreach (Unit u in sel)
             {
                 if (u == null || !u.IsAlive) continue;
                 if (u.IsStructure && structure == null) structure = u;
                 if (truck == null) truck = u.GetComponent<SupplyTruck>();
+                if (u.Definition.isEngineer) engineers.Add(u);
             }
 
             if (structure != null) DrawStructure(structure);
+            else if (engineers.Count > 0) DrawEngineers(engineers);
             else if (truck != null) DrawTruck(truck);
+        }
+
+        void DrawEngineers(List<Unit> engineers)
+        {
+            var r = new Rect(12, UIScale.Height - 118, 520, 106);
+            UIBlocker.Register(UIScale.R(r));
+            GUI.Box(UIScale.R(r), GUIContent.none, box);
+
+            // Что сейчас роют выделенные инженеры.
+            Fortification digging = null;
+            foreach (Unit u in engineers)
+                if (u.Brain != null && u.Brain.DigTarget != null) digging = u.Brain.DigTarget;
+            // У клиента сетевой игры мозг юнитов не работает — ищем недорытый окоп рядом с инженером.
+            if (digging == null)
+                foreach (Fortification f in Fortification.All)
+                {
+                    if (f.IsComplete || f.OwnerId != localPlayerId) continue;
+                    foreach (Unit u in engineers)
+                        if ((u.transform.position - f.WorkPoint(u.transform.position)).sqrMagnitude < 4f) digging = f;
+                }
+            string state = digging != null ? $"роют окоп: {Mathf.FloorToInt(digging.Progress * 100f)}%" : "свободны";
+            UIScale.Label(UIScale.R(new Rect(r.x + 10, r.y + 6, 500, 22)), $"Инженеры: {engineers.Count}, {state}", label);
+
+            FortificationDefinition trench = FortificationCatalog.Trench;
+            GUI.enabled = PlayerEconomy.Get(localPlayerId).Supply >= trench.costSupply;
+            if (GUI.Button(UIScale.R(new Rect(r.x + 10, r.y + 32, 150, 44)), $"{trench.displayName}\n{trench.costSupply} сн.", button))
+            {
+                var ids = new int[engineers.Count];
+                for (int i = 0; i < ids.Length; i++) ids[i] = engineers[i].Id;
+                BuildPlacement.BeginFortification(trench.key, ids);
+            }
+            GUI.enabled = true;
+            UIScale.Label(UIScale.R(new Rect(r.x + 170, r.y + 32, 340, 70)),
+                "Окоп на 5–6 бойцов: защита со всех сторон. Чем больше инженеров, тем быстрее. " +
+                "R — повернуть, ПКМ по недорытому окопу — помочь.", small);
         }
 
         void DrawTruck(SupplyTruck truck)

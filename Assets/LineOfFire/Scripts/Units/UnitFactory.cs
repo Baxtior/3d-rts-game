@@ -132,6 +132,20 @@ namespace LineOfFire.Units
                 band.transform.localPosition = new Vector3(0f, 0.35f, 0f);
                 Paint(band, Color.white);
             }
+
+            // Инженера — лопатой за спиной.
+            if (def.isEngineer)
+            {
+                GameObject shovel = Primitive(PrimitiveType.Cube, "Shovel", root.transform);
+                shovel.transform.localRotation = Quaternion.Euler(0f, 0f, 25f);
+                shovel.transform.localScale = new Vector3(0.08f, 1.1f, 0.08f);
+                shovel.transform.localPosition = new Vector3(-0.2f, 1.1f, -0.35f);
+                Paint(shovel, new Color(0.45f, 0.32f, 0.18f));
+                GameObject blade = Primitive(PrimitiveType.Cube, "ShovelBlade", root.transform);
+                blade.transform.localScale = new Vector3(0.28f, 0.32f, 0.05f);
+                blade.transform.localPosition = new Vector3(-0.45f, 1.6f, -0.35f);
+                Paint(blade, new Color(0.3f, 0.3f, 0.32f));
+            }
             return body.transform;
         }
 

@@ -26,7 +26,8 @@ namespace LineOfFire.Units
             InCover,
             GoingToPatient,
             Treating,
-            Entering
+            Entering,
+            Digging
         }
 
         const float ThinkInterval = 0.5f;
@@ -119,6 +120,57 @@ namespace LineOfFire.Units
             activity = Activity.Entering;
         }
 
+        /// <summary>Приказ инженеру: идти к окопу и рыть его, пока не будет готов.</summary>
+        public void OnDigOrder(global::LineOfFire.Fortifications.Fortification target)
+        {
+            if (target == null || !self.Definition.isEngineer || target.IsComplete) return;
+            if (self.IsInside) self.Container.Exit(self, target.Position);
+            ReleaseCover();
+            ReleasePatient();
+            self.Combat.ClearOrders();
+            digTarget = target;
+            digRepathTimer = 0f;
+            activity = Activity.Digging;
+        }
+
+        global::LineOfFire.Fortifications.Fortification digTarget;
+        float digRepathTimer;
+
+        /// <summary>Окоп, который сейчас роет инженер (для интерфейса).</summary>
+        public global::LineOfFire.Fortifications.Fortification DigTarget =>
+            activity == Activity.Digging ? digTarget : null;
+
+        void UpdateDigging(float dt)
+        {
+            if (digTarget == null || digTarget.IsComplete)
+            {
+                // Окоп готов — инженер в нём и остаётся, как в укрытии.
+                digTarget = null;
+                activity = Activity.Idle;
+                thinkTimer = 0f;
+                return;
+            }
+
+            Vector3 work = digTarget.WorkPoint(transform.position);
+            Vector3 d = work - transform.position;
+            d.y = 0f;
+            if (d.magnitude <= 1.6f)
+            {
+                self.Stop();
+                digTarget.AddWork(dt);
+                return;
+            }
+
+            digRepathTimer -= dt;
+            if (digRepathTimer > 0f) return;
+            digRepathTimer = 1f;
+            if (!self.MoveTo(work))
+            {
+                digTarget = null;
+                activity = Activity.Idle;
+            }
+        }
+
         /// <summary>Приказ атаковать: сближением занимается UnitCombat, мозг только отпускает укрытие.</summary>
         public void OnAttackOrder()
         {
@@ -156,6 +208,12 @@ namespace LineOfFire.Units
             if (activity == Activity.Entering)
             {
                 UpdateEntering(dt);
+                return;
+            }
+
+            if (activity == Activity.Digging)
+            {
+                UpdateDigging(dt);
                 return;
             }
 

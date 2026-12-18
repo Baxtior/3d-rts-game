@@ -6,7 +6,8 @@ namespace LineOfFire.Combat
     public enum CoverType
     {
         Light, // кусты, деревья, забор: -25% к шансу попадания
-        Heavy  // мешки с песком, бетон, камни, дома: -55%
+        Heavy, // мешки с песком, бетон, камни, дома: -55%
+        Trench // окоп: -65% со всех сторон, если боец в нём
     }
 
     /// <summary>
@@ -22,7 +23,7 @@ namespace LineOfFire.Combat
         [SerializeField] CoverType type = CoverType.Heavy;
 
         public CoverType Type => type;
-        public float Protection => type == CoverType.Heavy ? 0.55f : 0.25f;
+        public float Protection => type == CoverType.Trench ? 0.65f : type == CoverType.Heavy ? 0.55f : 0.25f;
 
         public void SetType(CoverType coverType) => type = coverType;
 
@@ -51,6 +52,12 @@ namespace LineOfFire.Combat
 
                 Vector3 toCover = buffer[i].ClosestPoint(center) - center;
                 toCover.y = 0f;
+                // Окоп защищает только тех, кто в нём (над его площадью), зато со всех сторон.
+                if (cover.Type == CoverType.Trench)
+                {
+                    if (toCover.sqrMagnitude < 0.04f) best = Mathf.Max(best, cover.Protection);
+                    continue;
+                }
                 // Боец вплотную или "внутри" коллайдера — укрытие засчитываем.
                 if (toCover.sqrMagnitude < 0.0001f)
                 {

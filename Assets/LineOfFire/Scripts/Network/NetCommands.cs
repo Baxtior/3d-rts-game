@@ -20,7 +20,8 @@ namespace LineOfFire.Network
             Build = 5,
             Produce = 6,
             Cancel = 7,
-            Rally = 8
+            Rally = 8,
+            Fortify = 9
         }
 
         public static void Send(MoveCommand c) => Send(Kind.Move, w => { WriteIds(w, c.UnitIds); WriteVector(w, c.Target); });
@@ -31,6 +32,15 @@ namespace LineOfFire.Network
         public static void Send(ProduceCommand c) => Send(Kind.Produce, w => { w.Write(c.StructureId); w.Write(c.Key); });
         public static void Send(CancelProductionCommand c) => Send(Kind.Cancel, w => { w.Write(c.StructureId); w.Write(c.Index); });
         public static void Send(RallyCommand c) => Send(Kind.Rally, w => { WriteIds(w, c.StructureIds); WriteVector(w, c.Point); });
+
+        public static void Send(FortifyCommand c) => Send(Kind.Fortify, w =>
+        {
+            WriteIds(w, c.UnitIds);
+            w.Write(c.Key);
+            WriteVector(w, c.Position);
+            w.Write(c.Yaw);
+            w.Write(c.FortificationId);
+        });
 
         static void Send(Kind kind, System.Action<BinaryWriter> body)
         {
@@ -83,6 +93,15 @@ namespace LineOfFire.Network
                 case Kind.Rally:
                     CommandBus.Issue(new RallyCommand(playerId, ReadIds(r), ReadVector(r)));
                     break;
+                case Kind.Fortify:
+                {
+                    int[] ids = ReadIds(r);
+                    string key = r.ReadString();
+                    Vector3 pos = ReadVector(r);
+                    float yaw = r.ReadSingle();
+                    CommandBus.Issue(new FortifyCommand(playerId, ids, key, pos, yaw, r.ReadInt32()));
+                    break;
+                }
                 default:
                     Debug.LogWarning($"[Net] Неизвестный приказ {kind}");
                     break;

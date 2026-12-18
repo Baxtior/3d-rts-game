@@ -1,6 +1,7 @@
 using LineOfFire.Commands;
 using LineOfFire.Core;
 using LineOfFire.Economy;
+using LineOfFire.Fortifications;
 using LineOfFire.UI;
 using LineOfFire.Units;
 using UnityEngine;
@@ -32,12 +33,29 @@ namespace LineOfFire.Base
         /// <summary>Кадр, в котором размещение закончилось: в этом кадре клик не должен выделять юнитов.</summary>
         int endedFrame = -10;
 
-        public static bool IsActive => instance != null && instance.pending != null;
+        // Режим окопа: что роем и какие инженеры.
+        FortificationDefinition pendingFort;
+        int[] fortEngineers;
+
+        public static bool IsActive => instance != null && (instance.pending != null || instance.pendingFort != null);
 
         /// <summary>Размещение было активно в этом или прошлом кадре (клик уже "съеден").</summary>
         public static bool ConsumedClick => IsActive || (instance != null && Time.frameCount - instance.endedFrame <= 1);
 
-        public static string PendingName => IsActive ? instance.pending.displayName : null;
+        public static string PendingName => !IsActive ? null
+            : instance.pending != null ? instance.pending.displayName : instance.pendingFort.displayName;
+
+        /// <summary>Начать разметку окопа для выбранных инженеров.</summary>
+        public static void BeginFortification(string key, int[] engineerIds)
+        {
+            if (instance == null || engineerIds == null || engineerIds.Length == 0) return;
+            FortificationDefinition def = FortificationCatalog.Get(key);
+            if (def == null) return;
+            instance.Stop();
+            instance.pendingFort = def;
+            instance.fortEngineers = engineerIds;
+            instance.CreateGhost(new Vector3(def.size.x, 0.5f, def.size.y));
+        }
 
         public void Init(Camera camera, int player)
         {
@@ -73,24 +91,31 @@ namespace LineOfFire.Base
         {
             Stop();
             pending = def;
+            CreateGhost(def.footprint);
+        }
+
+        void CreateGhost(Vector3 size)
+        {
             ghost = GameObject.CreatePrimitive(PrimitiveType.Cube);
             ghost.name = "BuildGhost";
             DestroyImmediate(ghost.GetComponent<Collider>());
-            ghost.transform.localScale = def.footprint;
+            ghost.transform.localScale = size;
             ghostRenderer = ghost.GetComponent<Renderer>();
         }
 
         void Stop()
         {
-            if (pending != null) endedFrame = Time.frameCount;
+            if (pending != null || pendingFort != null) endedFrame = Time.frameCount;
             pending = null;
+            pendingFort = null;
+            fortEngineers = null;
             if (ghost != null) Destroy(ghost);
             ghost = null;
         }
 
         void Update()
         {
-            if (pending == null) return;
+            if (pending == null && pendingFort == null) return;
             if (cam == null) cam = Camera.main;
             if (cam == null) return;
 
@@ -99,7 +124,7 @@ namespace LineOfFire.Base
                 Stop();
                 return;
             }
-            if (GameInput.RotatePressed) yaw = (yaw + 90f) % 360f;
+            if (GameInput.RotatePressed) yaw = (yaw + (pendingFort != null ? 45f : 90f)) % 360f;
 
             Vector2 mouse = GameInput.MousePosition;
             var ground = new Plane(Vector3.up, Vector3.zero);
@@ -110,9 +135,20 @@ namespace LineOfFire.Base
             position.x = Mathf.Round(position.x);
             position.z = Mathf.Round(position.z);
 
-            valid = IsValid(playerId, pending, position, yaw) && PlayerEconomy.CanAfford(playerId, pending);
+            float ghostHeight;
+            if (pendingFort != null)
+            {
+                valid = Fortification.IsValid(pendingFort, position, yaw) &&
+                        PlayerEconomy.Get(playerId).Supply >= pendingFort.costSupply;
+                ghostHeight = 0.5f;
+            }
+            else
+            {
+                valid = IsValid(playerId, pending, position, yaw) && PlayerEconomy.CanAfford(playerId, pending);
+                ghostHeight = pending.footprint.y;
+            }
 
-            ghost.transform.SetPositionAndRotation(position + Vector3.up * pending.footprint.y * 0.5f,
+            ghost.transform.SetPositionAndRotation(position + Vector3.up * ghostHeight * 0.5f,
                                                    Quaternion.Euler(0f, yaw, 0f));
             ghostRenderer.sharedMaterial = Materials.GetTransparent(valid
                 ? new Color(0.3f, 1f, 0.4f, 0.35f)
@@ -121,7 +157,9 @@ namespace LineOfFire.Base
             if (GameInput.LeftPressed && !UIBlocker.IsOverUI(mouse))
             {
                 if (!valid) return;
-                bool placed = CommandBus.Issue(new BuildCommand(playerId, pending.key, position, yaw));
+                bool placed = pendingFort != null
+                    ? CommandBus.Issue(new FortifyCommand(playerId, fortEngineers, pendingFort.key, position, yaw))
+                    : CommandBus.Issue(new BuildCommand(playerId, pending.key, position, yaw));
                 if (placed && !GameInput.ShiftHeld) Stop();
             }
         }

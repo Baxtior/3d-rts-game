@@ -36,6 +36,7 @@ namespace LineOfFire.Units
         [Tooltip("Грузовик снабжения: сам возит топливо со склада в штаб")] public bool isTruck;
         public bool isArmored;
         [Tooltip("Медик: поднимает раненых своей стороны")] public bool isMedic;
+        [Tooltip("Инженер: роет окопы")] public bool isEngineer;
         [Tooltip("Сколько пехотинцев везёт (0 — не транспорт)")] public int transportCapacity;
         public float maxHealth = 100f;
         [Tooltip("Дальность обзора, м")] public float sightRange = 60f;
@@ -62,7 +63,7 @@ namespace LineOfFire.Units
     {
         /// <summary>Все ключи каталога.</summary>
         public static readonly string[] Keys =
-            { "rifleman", "mg", "at", "medic", "apc", "tank", "truck", "hq", "barracks", "factory" };
+            { "rifleman", "mg", "at", "medic", "engineer", "apc", "tank", "truck", "hq", "barracks", "factory" };
 
         /// <summary>Новое описание по ключу (каждый вызов — новый объект).</summary>
         public static UnitDefinition Get(string key)
@@ -73,6 +74,7 @@ namespace LineOfFire.Units
                 case "mg": return MachineGunner;
                 case "at": return AntiTank;
                 case "medic": return Medic;
+                case "engineer": return Engineer;
                 case "apc": return Apc;
                 case "tank": return Tank;
                 case "truck": return Truck;
@@ -132,6 +134,24 @@ namespace LineOfFire.Units
                 vsArmor = 4f, // 60 × 4 = 240 по броне
                 suppression = 25f,
                 tracerColor = new Color(1f, 0.95f, 0.8f)
+            }
+        };
+
+        /// <summary>Инженер: роет окопы. Вооружён карабином, но в бою слабее стрелка.</summary>
+        public static UnitDefinition Engineer => new UnitDefinition
+        {
+            key = "engineer",
+            displayName = "Инженер",
+            costSupply = 80, buildTime = 10f,
+            isEngineer = true,
+            maxHealth = 100f,
+            sightRange = 55f,
+            speed = 5f,
+            weapon = new WeaponStats
+            {
+                name = "Карабин", range = 35f, damage = 18f, burstSize = 2,
+                shotInterval = 0.25f, burstPause = 1.6f, accuracy = 0.45f, moveAccuracy = 0.45f, vsArmor = 0f,
+                suppression = 4f
             }
         };
 
@@ -246,7 +266,7 @@ namespace LineOfFire.Units
             sightRange = 35f,
             eyeHeight = 4f,
             footprint = new Vector3(12f, 4.5f, 8f),
-            produces = new[] { "rifleman", "mg", "at", "medic" },
+            produces = new[] { "rifleman", "mg", "at", "medic", "engineer" },
             weapon = NoWeapon
         };
 

@@ -3,6 +3,7 @@ using System.IO;
 using LineOfFire.Base;
 using LineOfFire.Containers;
 using LineOfFire.Economy;
+using LineOfFire.Fortifications;
 using LineOfFire.Units;
 using UnityEngine;
 
@@ -11,7 +12,7 @@ namespace LineOfFire.Network
     /// <summary>Версия сетевого протокола: у хоста и клиента должна совпадать.</summary>
     public static class NetProtocolInfo
     {
-        public const int Version = 1;
+        public const int Version = 2;
     }
 
     /// <summary>Формат данных, общий для хоста и клиента.</summary>
@@ -39,6 +40,19 @@ namespace LineOfFire.Network
             Unit.Spawned += OnSpawned;
             Unit.Died += OnDied;
             UnitCombat.Fired += OnFired;
+            Fortification.Created += OnFortCreated;
+        }
+
+        void OnFortCreated(Fortification f)
+        {
+            connection.Send(MessageType.FortSpawn, w =>
+            {
+                w.Write(f.Id);
+                w.Write(f.OwnerId);
+                w.Write(f.Definition.key);
+                NetCommands.WriteVector(w, f.Position);
+                w.Write(f.transform.eulerAngles.y);
+            });
         }
 
         void OnDestroy()
@@ -46,6 +60,7 @@ namespace LineOfFire.Network
             Unit.Spawned -= OnSpawned;
             Unit.Died -= OnDied;
             UnitCombat.Fired -= OnFired;
+            Fortification.Created -= OnFortCreated;
         }
 
         void OnSpawned(Unit u)
@@ -171,6 +186,14 @@ namespace LineOfFire.Network
                 w.Write(q.HasRallyPoint);
                 NetCommands.WriteVector(w, q.RallyPoint);
             }
+
+            // Окопы: прогресс рытья.
+            w.Write(Fortification.All.Count);
+            foreach (Fortification f in Fortification.All)
+            {
+                w.Write(f.Id);
+                w.Write(f.Progress);
+            }
         }
     }
 
@@ -201,6 +224,7 @@ namespace LineOfFire.Network
                             case MessageType.Death: ReadDeath(r); break;
                             case MessageType.Shot: ReadShot(r); break;
                             case MessageType.Snapshot: ReadSnapshot(r); break;
+                            case MessageType.FortSpawn: ReadFortSpawn(r); break;
                             case MessageType.Bye: connection.Close(); break;
                         }
                     }
@@ -232,6 +256,18 @@ namespace LineOfFire.Network
             if (!string.IsNullOrEmpty(name)) def.displayName = name;
             Unit.ForcedNextId = id;
             UnitFactory.Create(def, faction, owner, pos, Quaternion.Euler(0f, yaw, 0f) * Vector3.forward);
+        }
+
+        static void ReadFortSpawn(BinaryReader r)
+        {
+            int id = r.ReadInt32();
+            int owner = r.ReadInt32();
+            string key = r.ReadString();
+            Vector3 pos = NetCommands.ReadVector(r);
+            float yaw = r.ReadSingle();
+            if (Fortification.TryGet(id, out _)) return;
+            FortificationDefinition def = FortificationCatalog.Get(key);
+            if (def != null) Fortification.Create(def, owner, pos, yaw, id);
         }
 
         static void ReadDeath(BinaryReader r)
@@ -305,6 +341,14 @@ namespace LineOfFire.Network
                     var q = s.GetComponent<ProductionQueue>();
                     if (q != null) q.ApplyNetState(keysBuffer, progress, hasRally, rally);
                 }
+            }
+
+            int forts = r.ReadInt32();
+            for (int i = 0; i < forts; i++)
+            {
+                int id = r.ReadInt32();
+                float progress = r.ReadSingle();
+                if (Fortification.TryGet(id, out Fortification f)) f.SetProgress(progress);
             }
         }
 

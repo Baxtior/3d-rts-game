@@ -180,6 +180,15 @@ namespace LineOfFire.Selection
                 return;
             }
 
+            // ПКМ инженерами по своему недорытому окопу — помочь рыть.
+            if (HasEngineers() && TryGetFortificationUnderCursor(mouse, out var fort) &&
+                fort.OwnerId == localPlayerId && !fort.IsComplete)
+            {
+                CommandBus.Issue(new FortifyCommand(localPlayerId, ids, fort.Definition.key, fort.Position, 0f, fort.Id));
+                MoveMarker.Spawn(fort.Position, new Color(0.85f, 0.65f, 0.3f));
+                return;
+            }
+
             // ПКМ по своей машине с десантным отделением — пехота садится в неё.
             Unit clicked = UnitUnderCursor(mouse);
             if (clicked != null && clicked.OwnerId == localPlayerId && clicked.Transport != null && HasInfantry())
@@ -232,6 +241,25 @@ namespace LineOfFire.Selection
             var ids = new int[selected.Count];
             for (int i = 0; i < selected.Count; i++) ids[i] = selected[i].Id;
             CommandBus.Issue(new UnloadCommand(localPlayerId, ids));
+        }
+
+        bool HasEngineers()
+        {
+            foreach (Unit u in selected)
+                if (u.Definition.isEngineer) return true;
+            return false;
+        }
+
+        bool TryGetFortificationUnderCursor(Vector2 screenPos, out LineOfFire.Fortifications.Fortification fort)
+        {
+            fort = null;
+            Ray ray = cam.ScreenPointToRay(screenPos);
+            foreach (RaycastHit h in Physics.RaycastAll(ray, 2000f))
+            {
+                fort = h.collider.GetComponent<LineOfFire.Fortifications.Fortification>();
+                if (fort != null) return true;
+            }
+            return false;
         }
 
         bool OnlyStructuresSelected()
