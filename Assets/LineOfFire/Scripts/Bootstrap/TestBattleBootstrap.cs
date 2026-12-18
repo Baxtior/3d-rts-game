@@ -59,6 +59,8 @@ namespace LineOfFire.Bootstrap
             BuildEnemyDefenseLine(-6f);
             BuildTreeLine(new Vector3(-60f, 0f, -40f), new Vector3(70f, 0f, -55f), 26);
             BuildMidfieldCover();
+            // Холм к западу от посёлка: с вершины видно дальше, за ним можно спрятать войска.
+            BuildHill("Hill", new Vector3(-80f, 0f, 55f), 28f, 8f, 7f);
             BuildSupplyDepot("Склад_Юг", new Vector3(100f, 0f, -160f));
             BuildSupplyDepot("Склад_Север", new Vector3(-100f, 0f, 160f));
             // Коллайдеры должны встать на свои места до расчёта сетки и точек укрытий.
@@ -89,6 +91,7 @@ namespace LineOfFire.Bootstrap
         public void StartBattle(NetMode mode, NetConnection connection)
         {
             NetSession.Begin(mode, connection);
+            battleStarted = true;
             int localPlayer = NetSession.LocalPlayerId;
 
             PlayerEconomy.Register(PlayerId, Faction.Aegis);
@@ -124,6 +127,16 @@ namespace LineOfFire.Bootstrap
             systems.AddComponent<ContainerLabels>().Init(cam, localPlayer);
             if (mode != NetMode.Offline) systems.AddComponent<NetStatusOverlay>();
             new GameObject("FogOfWar").AddComponent<FogOfWarOverlay>().Init(localPlayer, MapHalfSize);
+        }
+
+        bool battleStarted;
+
+        void Update()
+        {
+            // Тест нагрузки для плейтеста: по 10 стрелков каждой стороне у их баз.
+            if (!battleStarted || NetSession.Mode != NetMode.Offline || !GameInput.StressTestPressed) return;
+            SpawnGroup(UnitCatalog.Rifleman, Faction.Aegis, PlayerId, new Vector3(-30f, 0f, -140f), 10);
+            SpawnGroup(Renamed(UnitCatalog.Rifleman, "Мотострелок"), Faction.Monolith, EnemyId, new Vector3(0f, 0f, 130f), 10);
         }
 
         void SpawnArmies(NetMode mode)
@@ -276,6 +289,54 @@ namespace LineOfFire.Bootstrap
             foreach (Vector3 p in Formation.Box(center, facing, count, spacing))
                 result.Add(UnitFactory.Create(def, faction, owner, p, facing));
             return result;
+        }
+
+        static readonly Color HillColor = new Color(0.4f, 0.45f, 0.28f);
+
+        /// <summary>
+        /// Холм — усечённый конус из своей сетки. Склон пологий (около 20°), поэтому навигационная сетка
+        /// проходит по нему, а коллайдер закрывает обзор тем, кто за холмом.
+        /// </summary>
+        void BuildHill(string name, Vector3 center, float baseRadius, float topRadius, float height)
+        {
+            const int segments = 32;
+            var vertices = new List<Vector3>();
+            var triangles = new List<int>();
+
+            // Кольца: основание, вершина, центр вершины.
+            for (int i = 0; i < segments; i++)
+            {
+                float a = i * Mathf.PI * 2f / segments;
+                var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                vertices.Add(dir * baseRadius);
+                vertices.Add(dir * topRadius + Vector3.up * height);
+            }
+            int top = vertices.Count;
+            vertices.Add(Vector3.up * height);
+
+            for (int i = 0; i < segments; i++)
+            {
+                int b0 = i * 2, t0 = i * 2 + 1;
+                int b1 = (i + 1) % segments * 2, t1 = b1 + 1;
+                // Склон (обход по часовой стрелке, если смотреть снаружи).
+                triangles.AddRange(new[] { b0, t0, b1 });
+                triangles.AddRange(new[] { b1, t0, t1 });
+                // Плоская вершина.
+                triangles.AddRange(new[] { top, t1, t0 });
+            }
+
+            var mesh = new Mesh { name = name };
+            mesh.SetVertices(vertices);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+
+            var go = new GameObject(name);
+            go.transform.SetParent(environment);
+            go.transform.position = center;
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterial = Materials.Get(HillColor);
+            go.AddComponent<MeshCollider>().sharedMesh = mesh;
         }
 
         // ---------- Экономика на карте ----------

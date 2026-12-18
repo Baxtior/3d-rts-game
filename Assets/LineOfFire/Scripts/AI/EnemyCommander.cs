@@ -260,15 +260,17 @@ namespace LineOfFire.AI
             SetRally(hq, barracks);
             if (factory != null) SetRally(hq, factory);
 
-            // 4. Техника: не больше двух машин, если хватает топлива и запас снабжения.
+            // 4. Техника: до трёх машин, из них один танк, если хватает топлива и запас снабжения.
             if (factory != null && factory.IsConstructed)
             {
                 var fq = factory.GetComponent<ProductionQueue>();
                 int vehicles = CountOwn(u => u.Definition.isVehicle && !u.Definition.isTruck);
-                UnitDefinition apc = UnitCatalog.Get("apc");
-                if (fq != null && fq.Queue.Count == 0 && vehicles < 2 && ArmySize() < settings.ArmyCap &&
-                    stock.Fuel >= apc.costFuel && stock.Supply >= apc.costSupply + 120)
-                    CommandBus.Issue(new ProduceCommand(playerId, factory.Id, "apc"));
+                int tanks = CountOwn(u => u.Definition.key == "tank");
+                string key = tanks == 0 ? "tank" : "apc";
+                UnitDefinition vehicle = UnitCatalog.Get(key);
+                if (fq != null && fq.Queue.Count == 0 && vehicles < 3 && ArmySize() < settings.ArmyCap &&
+                    stock.Fuel >= vehicle.costFuel && stock.Supply >= vehicle.costSupply + 120)
+                    CommandBus.Issue(new ProduceCommand(playerId, factory.Id, key));
             }
 
             // 5. Пехота: держим в казарме очередь из двух.

@@ -119,7 +119,8 @@ namespace LineOfFire.Units
         public event Action<Unit> Constructed;
         public float Health { get; private set; }
         public float MaxHealth => definition.maxHealth;
-        public float SightRange => definition.sightRange;
+        /// <summary>Дальность обзора. С высоты (холм, верхний этаж) видно дальше: +3 м за каждый метр, но не больше +25 м.</summary>
+        public float SightRange => definition.sightRange + Mathf.Clamp(transform.position.y * 3f, 0f, 25f);
 
         /// <summary>Подавление 0..100.</summary>
         public float Suppression { get; private set; }

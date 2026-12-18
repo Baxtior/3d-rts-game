@@ -150,6 +150,24 @@ namespace LineOfFire.Units
                 cab.transform.localPosition = new Vector3(0f, 1f, 2.9f);
                 Paint(cab, color);
             }
+            else if (def.key == "tank")
+            {
+                // Низкий широкий корпус, башня и длинный ствол.
+                body.transform.localScale = new Vector3(3.4f, 1.6f, 7f);
+                body.transform.localPosition = new Vector3(0f, 0.8f, 0f);
+                Paint(body, color);
+
+                GameObject turret = Primitive(PrimitiveType.Cube, "Turret", root.transform);
+                turret.transform.localScale = new Vector3(2.4f, 0.9f, 2.8f);
+                turret.transform.localPosition = new Vector3(0f, 2.05f, -0.4f);
+                Paint(turret, new Color(color.r * 0.85f, color.g * 0.85f, color.b * 0.85f));
+
+                GameObject barrel = Primitive(PrimitiveType.Cylinder, "Barrel", root.transform);
+                barrel.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                barrel.transform.localScale = new Vector3(0.22f, 2.4f, 0.22f);
+                barrel.transform.localPosition = new Vector3(0f, 2.1f, 3.3f);
+                Paint(barrel, new Color(0.15f, 0.15f, 0.15f));
+            }
             else
             {
                 body.transform.localScale = new Vector3(2.6f, 2.2f, 6.5f);

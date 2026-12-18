@@ -62,7 +62,7 @@ namespace LineOfFire.Units
     {
         /// <summary>Все ключи каталога.</summary>
         public static readonly string[] Keys =
-            { "rifleman", "mg", "at", "medic", "apc", "truck", "hq", "barracks", "factory" };
+            { "rifleman", "mg", "at", "medic", "apc", "tank", "truck", "hq", "barracks", "factory" };
 
         /// <summary>Новое описание по ключу (каждый вызов — новый объект).</summary>
         public static UnitDefinition Get(string key)
@@ -74,6 +74,7 @@ namespace LineOfFire.Units
                 case "at": return AntiTank;
                 case "medic": return Medic;
                 case "apc": return Apc;
+                case "tank": return Tank;
                 case "truck": return Truck;
                 case "hq": return Headquarters;
                 case "barracks": return Barracks;
@@ -148,6 +149,32 @@ namespace LineOfFire.Units
                 name = "Пистолет", range = 25f, damage = 15f, burstSize = 2,
                 shotInterval = 0.3f, burstPause = 1.5f, accuracy = 0.4f, moveAccuracy = 0.4f, vsArmor = 0f,
                 suppression = 2f
+            }
+        };
+
+        /// <summary>
+        /// Основной танк: толстая броня, мощное орудие против техники и укреплений,
+        /// но редкие выстрелы и десанта нет. Пехоте с гранатомётами в лоб он не по зубам — заходите с борта и кормы.
+        /// </summary>
+        public static UnitDefinition Tank => new UnitDefinition
+        {
+            key = "tank",
+            displayName = "Танк",
+            costSupply = 400, costFuel = 150, buildTime = 35f,
+            isVehicle = true,
+            isArmored = true,
+            maxHealth = 1400f,
+            sightRange = 55f,
+            eyeHeight = 2.6f,
+            speed = 6.5f,
+            radius = 2.2f,
+            height = 2.6f,
+            weapon = new WeaponStats
+            {
+                name = "Пушка 125 мм", range = 90f, damage = 260f, burstSize = 1,
+                shotInterval = 0.1f, burstPause = 6f, accuracy = 0.6f, moveAccuracy = 0.35f, vsArmor = 1f,
+                suppression = 45f,
+                tracerColor = new Color(1f, 0.9f, 0.5f)
             }
         };
 
@@ -234,7 +261,7 @@ namespace LineOfFire.Units
             sightRange = 35f,
             eyeHeight = 6f,
             footprint = new Vector3(16f, 7f, 14f),
-            produces = new[] { "apc" },
+            produces = new[] { "apc", "tank" },
             weapon = NoWeapon
         };
     }

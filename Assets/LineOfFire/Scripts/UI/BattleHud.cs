@@ -22,8 +22,11 @@ namespace LineOfFire.UI
             commander = enemyAi;
         }
 
+        float smoothedDelta = 1f / 60f;
+
         void Update()
         {
+            smoothedDelta = Mathf.Lerp(smoothedDelta, Time.unscaledDeltaTime, 0.05f);
             if (result != null || !BattleRules.IsOver) return;
             result = (BattleRules.WinnerId == localPlayerId ? "Победа" : "Поражение") + "\n" + BattleRules.Reason;
         }
@@ -57,6 +60,13 @@ namespace LineOfFire.UI
                 $"противник в поле зрения: {enemySeen}", style);
             GUI.Label(new Rect(12, 30, 900, 24),
                 "ЛКМ — выбрать, рамка — выделить, ПКМ — идти / атаковать, Ctrl+1..9 — группа, U — высадить", style);
+
+            // Для плейтеста: цель прототипа — 100 бойцов при 60 кадрах в секунду.
+            int soldiers = 0;
+            foreach (var u in Unit.All)
+                if (!u.IsDead && !u.IsStructure) soldiers++;
+            GUI.Label(new Rect(Screen.width - 330, 104, 320, 22),
+                $"FPS: {Mathf.RoundToInt(1f / Mathf.Max(0.0001f, smoothedDelta))}   юнитов на карте: {soldiers}", style);
 
             if (commander != null)
                 GUI.Label(new Rect(12, 52, 900, 24),

@@ -46,6 +46,8 @@ namespace LineOfFire.Core
         public static bool CancelPressed => K != null && K.escapeKey.wasPressedThisFrame;
         /// <summary>R — повернуть постройку при размещении.</summary>
         public static bool RotatePressed => K != null && K.rKey.wasPressedThisFrame;
+        /// <summary>F9 — тест нагрузки: добавить бойцов обеим сторонам (только в одиночной игре).</summary>
+        public static bool StressTestPressed => K != null && K.f9Key.wasPressedThisFrame;
 
         public static Vector2 PanAxis
         {
@@ -93,6 +95,7 @@ namespace LineOfFire.Core
         public static bool CtrlHeld => Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
         public static bool CancelPressed => Input.GetKeyDown(KeyCode.Escape);
         public static bool RotatePressed => Input.GetKeyDown(KeyCode.R);
+        public static bool StressTestPressed => Input.GetKeyDown(KeyCode.F9);
 
         public static Vector2 PanAxis
         {
