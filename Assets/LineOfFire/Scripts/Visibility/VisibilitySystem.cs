@@ -21,6 +21,20 @@ namespace LineOfFire.Visibility
         [SerializeField] int localPlayerId;
 
         readonly Dictionary<int, HashSet<int>> visibleByPlayer = new Dictionary<int, HashSet<int>>();
+        // Постройки врага, которые игрок уже видел: в тумане остаётся их «призрак» — последнее,
+        // что знала разведка. Что за ними происходит сейчас, неизвестно.
+        readonly Dictionary<int, HashSet<int>> structuresSeen = new Dictionary<int, HashSet<int>>();
+
+        /// <summary>
+        /// Знает ли игрок об этом юните: видит его сейчас или однажды разведал постройку.
+        /// Для отрисовки и мини-карты; стрелять можно только по видимым (IsVisibleTo).
+        /// </summary>
+        public static bool IsKnownTo(int player, Unit target)
+        {
+            if (IsVisibleTo(player, target)) return true;
+            return target != null && target.IsStructure && instance != null &&
+                   instance.structuresSeen.TryGetValue(player, out var seen) && seen.Contains(target.Id);
+        }
         float timer;
 
         public static VisibilitySystem Instance => instance;
@@ -116,9 +130,17 @@ namespace LineOfFire.Visibility
                 }
             }
 
-            // Показ на экране для локального игрока.
+            foreach (var pair in visibleByPlayer)
+            {
+                if (!structuresSeen.TryGetValue(pair.Key, out var seen))
+                    structuresSeen[pair.Key] = seen = new HashSet<int>();
+                foreach (Unit u in units)
+                    if (u.IsStructure && pair.Value.Contains(u.Id)) seen.Add(u.Id);
+            }
+
+            // Показ на экране для локального игрока: видимое и разведанные постройки.
             foreach (Unit u in units)
-                u.SetRenderVisible(IsVisibleTo(localPlayerId, u));
+                u.SetRenderVisible(IsKnownTo(localPlayerId, u));
         }
     }
 }

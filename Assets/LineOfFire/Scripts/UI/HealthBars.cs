@@ -1,4 +1,5 @@
 using LineOfFire.Units;
+using LineOfFire.Visibility;
 using UnityEngine;
 
 namespace LineOfFire.UI
@@ -52,6 +53,8 @@ namespace LineOfFire.UI
             foreach (Unit u in Unit.All)
             {
                 if (u.IsDead || !u.RenderVisible || u.IsHiddenInside) continue;
+                // «Призрак» разведанной постройки в тумане: её нынешнее состояние неизвестно.
+                if (u.OwnerId != localPlayerId && !VisibilitySystem.IsVisibleTo(localPlayerId, u)) continue;
                 bool own = u.OwnerId == localPlayerId;
 
                 float headHeight = u.IsWounded ? 0.8f

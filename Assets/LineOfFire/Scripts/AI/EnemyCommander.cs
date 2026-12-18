@@ -31,6 +31,17 @@ namespace LineOfFire.AI
     /// </summary>
     public class EnemyCommander : MonoBehaviour
     {
+        /// <summary>
+        /// Скрытая стратегия (правило №2: покер, а не шахматы). Игрок её не видит и должен
+        /// разведать: пропустил раш — потерял армию на второй минуте.
+        /// </summary>
+        public enum Strategy
+        {
+            Rush,   // всё стартовое войско — сразу на базу, только пехота, завод поздно
+            Tech,   // ранний завод, много техники, первая волна позже, но тяжёлая
+            Turtle  // держит ближние точки большими отрядами, бьёт артиллерией, волны поздно
+        }
+
         enum Task
         {
             Capture,
@@ -72,7 +83,7 @@ namespace LineOfFire.AI
 
         const float DefenseRadius = 70f;
         const float ReorderInterval = 12f;
-        const int CaptureSquadSize = 3;
+        int CaptureSquadSize => strategy == Strategy.Turtle ? 5 : 3;
 
         [SerializeField] AiDifficulty difficulty = AiDifficulty.Normal;
 
@@ -85,6 +96,12 @@ namespace LineOfFire.AI
         int cycleIndex;
         int waveSize;
         int wavesSent;
+        Strategy strategy;
+        float factoryDelay = 120f;
+        int maxVehicles = 3;
+
+        /// <summary>Стратегию знает только сам ИИ (для отладки и экрана итогов).</summary>
+        public Strategy CurrentStrategy => strategy;
 
         readonly HashSet<int> known = new HashSet<int>();
         readonly List<int> pool = new List<int>();
@@ -106,8 +123,49 @@ namespace LineOfFire.AI
             opponentId = humanPlayerId;
             difficulty = level;
             settings = MakeSettings(level);
+            ChooseStrategy(first: true);
             waveSize = settings.FirstWaveSize;
             thinkTimer = settings.ThinkInterval;
+        }
+
+        /// <summary>
+        /// Тайно выбирает стратегию. «Монолит» охотнее рашит массой, «Эгида» охотнее уходит в технику.
+        /// После каждой волны может сменить её — нельзя один раз разведать и расслабиться.
+        /// </summary>
+        void ChooseStrategy(bool first)
+        {
+            bool monolith = FactionRoster.Of(playerId) != Faction.Aegis;
+            float rush = monolith ? 0.45f : 0.3f;
+            float tech = monolith ? 0.25f : 0.4f;
+            if (difficulty == AiDifficulty.Easy) rush *= 0.5f;
+            if (!first) rush *= 0.6f; // поздний «раш» — это просто частые волны
+            float roll = Random.value * (rush + tech + 0.3f);
+            strategy = roll < rush ? Strategy.Rush : roll < rush + tech ? Strategy.Tech : Strategy.Turtle;
+
+            Settings basis = MakeSettings(difficulty);
+            switch (strategy)
+            {
+                case Strategy.Rush:
+                    // Стартовое войско уходит почти сразу: на нормальной сложности — на второй минуте.
+                    if (first)
+                        settings.FirstWaveDelay = difficulty == AiDifficulty.Hard ? 60f : difficulty == AiDifficulty.Easy ? 150f : 90f;
+                    settings.FirstWaveSize = Mathf.Max(4, basis.FirstWaveSize - 1);
+                    factoryDelay = 240f;
+                    maxVehicles = 1;
+                    break;
+                case Strategy.Tech:
+                    if (first) settings.FirstWaveDelay = basis.FirstWaveDelay * 1.3f;
+                    settings.FirstWaveSize = basis.FirstWaveSize + 3;
+                    factoryDelay = 45f;
+                    maxVehicles = 5;
+                    break;
+                default:
+                    if (first) settings.FirstWaveDelay = basis.FirstWaveDelay * 1.8f;
+                    settings.FirstWaveSize = basis.FirstWaveSize + 2;
+                    factoryDelay = 120f;
+                    maxVehicles = 3;
+                    break;
+            }
         }
 
         static Settings MakeSettings(AiDifficulty level)
@@ -250,7 +308,7 @@ namespace LineOfFire.AI
             }
 
             // 3. Завод — когда казарма готова и бой идёт пару минут.
-            if (factory == null && barracks.IsConstructed && elapsed > 120f && CanBuildNow("factory") &&
+            if (factory == null && barracks.IsConstructed && elapsed > factoryDelay && CanBuildNow("factory") &&
                 stock.Supply >= UnitCatalog.ForPlayer(playerId, "factory").costSupply + 100)
                 TryBuild(hq, "factory");
 
@@ -269,7 +327,7 @@ namespace LineOfFire.AI
                 else // «Эгида»: танков нет — БТР и станция РЭБ против чужих дронов
                     key = CountOwn(u => u.Definition.key == "ew") == 0 && vehicles >= 1 ? "ew" : "apc";
                 UnitDefinition vehicle = UnitCatalog.ForPlayer(playerId, key);
-                if (fq != null && fq.Queue.Count == 0 && vehicles < 3 && ArmySize() < settings.ArmyCap &&
+                if (fq != null && fq.Queue.Count == 0 && vehicles < maxVehicles && ArmySize() < settings.ArmyCap &&
                     stock.Fuel >= vehicle.costFuel && stock.Supply >= vehicle.costSupply + 120)
                     CommandBus.Issue(new ProduceCommand(playerId, factory.Id, key));
             }
@@ -564,7 +622,8 @@ namespace LineOfFire.AI
                         break;
 
                     case Task.Capture:
-                        if (s.Point == null || s.Point.OwnerId == playerId) AssignObjective(s, center);
+                        // «Черепаха» держит взятую точку, остальные идут дальше.
+                        if (s.Point == null || (s.Point.OwnerId == playerId && strategy != Strategy.Turtle)) AssignObjective(s, center);
                         else if (Time.time - s.LastOrderTime > ReorderInterval &&
                                  (center - s.Point.transform.position).magnitude > CapturePoint.Radius * 0.8f)
                             Order(s, s.Point.transform.position);
@@ -673,6 +732,19 @@ namespace LineOfFire.AI
             return best;
         }
 
+        /// <summary>Отряд идёт сразу на ближайшую постройку игрока, мимо точек.</summary>
+        void DirectAssault(Squad s)
+        {
+            Unit structure = ChooseEnemyStructure(Centroid(s.Ids));
+            if (structure == null) return;
+            s.Task = Task.Attack;
+            s.Point = null;
+            s.TargetStructure = structure;
+            s.AttackOrdered = false;
+            s.LastOrderTime = -100f;
+            UpdateAttack(s, Centroid(s.Ids));
+        }
+
         void Order(Squad s, Vector3 destination)
         {
             int[] ids = AliveIds(s.Ids);
@@ -697,6 +769,9 @@ namespace LineOfFire.AI
                 AssignObjective(wave, RallyPoint(hq));
                 wavesSent++;
                 waveSize = Mathf.Min(settings.MaxWaveSize, waveSize + 1);
+                // Раш — минимум точек, прямо на базу. Дальше стратегия может тайно смениться.
+                if (strategy == Strategy.Rush && wavesSent == 1) DirectAssault(wave);
+                if (Random.value < 0.3f) ChooseStrategy(first: false);
                 Status = $"волна {wavesSent}: {wave.Ids.Count} юнитов";
                 return;
             }

@@ -127,7 +127,7 @@ namespace LineOfFire.UI
             {
                 if (u.IsDead || u.IsHiddenInside) continue;
                 bool own = u.OwnerId == localPlayerId;
-                if (!own && !VisibilitySystem.IsVisibleTo(localPlayerId, u)) continue;
+                if (!own && !VisibilitySystem.IsKnownTo(localPlayerId, u)) continue;
                 float size = u.IsStructure ? 6f : u.Definition.isVehicle ? 4f : 3f;
                 Color c = PlayerColors.For(u.OwnerId);
                 if (own && u.IsSelected) c = Color.Lerp(c, Color.white, 0.6f);

@@ -31,6 +31,14 @@ namespace LineOfFire.UI
             UIScale.HandleInput();
             if (result != null || !BattleRules.IsOver) return;
             result = (BattleRules.WinnerId == localPlayerId ? "Победа" : "Поражение") + "\n" + BattleRules.Reason;
+            // Вскрываем карты: какую стратегию держал ИИ.
+            if (commander != null)
+            {
+                var st = commander.CurrentStrategy;
+                string name = st == LineOfFire.AI.EnemyCommander.Strategy.Rush ? "ранний раш"
+                            : st == LineOfFire.AI.EnemyCommander.Strategy.Tech ? "упор в технику" : "глухая оборона";
+                result += $"\nИИ под конец играл: {name}";
+            }
         }
 
         void OnGUI()
@@ -75,7 +83,9 @@ namespace LineOfFire.UI
 
             if (commander != null)
                 UIScale.Label(UIScale.R(new Rect(12, 50, 930, 24)),
-                    $"ИИ противника ({DifficultyName(commander.Difficulty)}): {commander.Status}", style);
+                    commander.Difficulty == LineOfFire.AI.AiDifficulty.Easy
+                        ? $"ИИ противника ({DifficultyName(commander.Difficulty)}): {commander.Status}"
+                        : $"ИИ противника ({DifficultyName(commander.Difficulty)}): планы скрыты — разведывай", style);
 
             if (result != null)
                 UIScale.Label(UIScale.R(new Rect(0, UIScale.Height / 2f - 70, UIScale.Width, 140)), result, bigStyle);
