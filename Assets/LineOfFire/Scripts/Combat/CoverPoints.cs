@@ -84,7 +84,7 @@ namespace LineOfFire.Combat
 
             foreach (CoverPoint p in points)
             {
-                if (!p.IsFreeFor(unit)) continue;
+                if (p.Cover == null || !p.IsFreeFor(unit)) continue;
                 float d = (p.Position - around).sqrMagnitude;
                 if (d > radiusSqr) continue;
 

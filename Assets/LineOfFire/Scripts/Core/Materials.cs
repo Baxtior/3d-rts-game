@@ -16,7 +16,24 @@ namespace LineOfFire.Core
         static void ResetStatics()
         {
             cache.Clear();
+            transparentCache.Clear();
             baseMaterial = null;
+        }
+
+        static readonly Dictionary<Color, Material> transparentCache = new Dictionary<Color, Material>();
+
+        /// <summary>
+        /// Полупрозрачный материал без освещения (круги точек, призрак постройки).
+        /// Шейдер Sprites/Default работает и во встроенном пайплайне, и в URP.
+        /// </summary>
+        public static Material GetTransparent(Color color)
+        {
+            if (transparentCache.TryGetValue(color, out var m) && m != null) return m;
+            Shader shader = Shader.Find("Sprites/Default");
+            if (shader == null) shader = Shader.Find("Unlit/Transparent");
+            m = new Material(shader) { color = color };
+            transparentCache[color] = m;
+            return m;
         }
 
         public static Material Get(Color color)

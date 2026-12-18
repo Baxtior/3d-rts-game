@@ -1,7 +1,9 @@
 using System.Collections.Generic;
+using LineOfFire.Base;
 using LineOfFire.Commands;
 using LineOfFire.Containers;
 using LineOfFire.Core;
+using LineOfFire.UI;
 using LineOfFire.Units;
 using LineOfFire.Visibility;
 using UnityEngine;
@@ -61,8 +63,17 @@ namespace LineOfFire.Selection
                 selected.RemoveAt(i);
             }
 
-            HandleLeftMouse();
-            HandleRightMouse();
+            // Пока ставим постройку, мышью управляет BuildPlacement.
+            if (BuildPlacement.ConsumedClick)
+            {
+                tracking = false;
+                dragging = false;
+            }
+            else
+            {
+                HandleLeftMouse();
+                HandleRightMouse();
+            }
             HandleUnload();
             HandleControlGroups();
         }
@@ -75,6 +86,8 @@ namespace LineOfFire.Selection
 
             if (GameInput.LeftPressed)
             {
+                // Клик по панели интерфейса не трогает выделение.
+                if (UIBlocker.IsOverUI(mouse)) return;
                 pressPosition = mouse;
                 tracking = true;
                 dragging = false;
@@ -106,6 +119,7 @@ namespace LineOfFire.Selection
             }
 
             // Клик по своему гарнизону — выделяем бойцов внутри.
+            // (Постройки базы выделяются как юниты — выше.)
             GarrisonBuilding building = BuildingUnderCursor(screenPos);
             if (building != null && building.OwnerId == localPlayerId)
                 foreach (Unit u in building.Occupants)
@@ -120,7 +134,7 @@ namespace LineOfFire.Selection
 
             foreach (Unit u in Unit.All)
             {
-                if (u.OwnerId != localPlayerId || !u.IsAlive || u.IsHiddenInside) continue;
+                if (u.OwnerId != localPlayerId || !u.IsAlive || u.IsHiddenInside || u.IsStructure) continue;
                 Vector3 sp = cam.WorldToScreenPoint(u.transform.position + Vector3.up * 0.9f);
                 if (sp.z > 0f && rect.Contains(sp)) Select(u);
             }
@@ -151,11 +165,20 @@ namespace LineOfFire.Selection
         void HandleRightMouse()
         {
             if (!GameInput.RightPressed || selected.Count == 0) return;
+            Vector2 mouse = GameInput.MousePosition;
+            if (UIBlocker.IsOverUI(mouse)) return;
 
             var ids = new int[selected.Count];
             for (int i = 0; i < selected.Count; i++) ids[i] = selected[i].Id;
 
-            Vector2 mouse = GameInput.MousePosition;
+            // Выделены только постройки — ПКМ ставит точку сбора.
+            if (OnlyStructuresSelected())
+            {
+                if (!TryGetGroundPoint(mouse, out Vector3 rally)) return;
+                CommandBus.Issue(new RallyCommand(localPlayerId, ids, rally));
+                MoveMarker.Spawn(rally, new Color(1f, 0.85f, 0.3f));
+                return;
+            }
 
             // ПКМ по своей машине с десантным отделением — пехота садится в неё.
             Unit clicked = UnitUnderCursor(mouse);
@@ -211,10 +234,17 @@ namespace LineOfFire.Selection
             CommandBus.Issue(new UnloadCommand(localPlayerId, ids));
         }
 
+        bool OnlyStructuresSelected()
+        {
+            foreach (Unit u in selected)
+                if (!u.IsStructure) return false;
+            return true;
+        }
+
         bool HasInfantry()
         {
             foreach (Unit u in selected)
-                if (!u.Definition.isVehicle) return true;
+                if (u.IsInfantry) return true;
             return false;
         }
 

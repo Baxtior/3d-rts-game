@@ -1,8 +1,10 @@
+using LineOfFire.Base;
 using LineOfFire.CameraControl;
 using LineOfFire.Combat;
 using LineOfFire.Commands;
 using LineOfFire.Containers;
 using LineOfFire.Core;
+using LineOfFire.Economy;
 using LineOfFire.Selection;
 using LineOfFire.UI;
 using LineOfFire.Units;
@@ -19,8 +21,10 @@ namespace LineOfFire.Bootstrap
     /// навигационная сетка, войска обеих сторон, камера, туман войны и интерфейс.
     /// Так прототип не зависит от ассетов — потом заменим примитивы на модели.
     ///
-    /// Сценарий: «Монолит» (красные) держит оборону за мешками с песком на южной окраине посёлка.
-    /// Игрок («Эгида», синие) наступает с юга через поле, лесополосу и низкие стенки.
+    /// Сценарий: «Монолит» (красные) держит оборону за мешками с песком на южной окраине посёлка,
+    /// его штаб — на севере карты. Игрок («Эгида», синие) начинает со штабом на юге,
+    /// захватывает точки снабжения, строит казарму и завод и наступает через поле и лесополосу.
+    /// Победа — уничтожить штаб противника или удерживать 2 из 3 точек 5 минут.
     /// </summary>
     public class TestBattleBootstrap : MonoBehaviour
     {
@@ -33,9 +37,8 @@ namespace LineOfFire.Bootstrap
         static readonly Color TreeColor = new Color(0.18f, 0.32f, 0.16f);
         static readonly Color RockColor = new Color(0.45f, 0.45f, 0.45f);
         static readonly Color SandbagColor = new Color(0.66f, 0.6f, 0.42f);
-        static readonly Color PlayerColor = new Color(0.25f, 0.45f, 0.85f);
-        static readonly Color EnemyColor = new Color(0.8f, 0.25f, 0.2f);
-        static readonly Color SelectionColor = new Color(0.3f, 1f, 0.4f);
+        static readonly Color DepotColor = new Color(0.35f, 0.38f, 0.3f);
+        static readonly Color FuelTankColor = new Color(0.75f, 0.6f, 0.2f);
 
         Transform environment;
         readonly List<CoverObject> covers = new List<CoverObject>();
@@ -51,42 +54,63 @@ namespace LineOfFire.Bootstrap
             BuildEnemyDefenseLine(-6f);
             BuildTreeLine(new Vector3(-60f, 0f, -40f), new Vector3(70f, 0f, -55f), 26);
             BuildMidfieldCover();
+            BuildSupplyDepot("Склад_Юг", new Vector3(100f, 0f, -160f));
+            BuildSupplyDepot("Склад_Север", new Vector3(-100f, 0f, 160f));
             // Коллайдеры должны встать на свои места до расчёта сетки и точек укрытий.
             Physics.SyncTransforms();
             BakeNavMesh(ground);
             CoverPoints.Generate(covers);
 
-            // Игрок
-            SpawnGroup(UnitCatalog.Rifleman, Faction.Aegis, PlayerId, PlayerColor, new Vector3(-20f, 0f, -120f), 7);
-            SpawnGroup(UnitCatalog.Medic, Faction.Aegis, PlayerId, PlayerColor, new Vector3(-20f, 0f, -126f), 1);
-            SpawnGroup(UnitCatalog.MachineGunner, Faction.Aegis, PlayerId, PlayerColor, new Vector3(20f, 0f, -120f), 4);
-            SpawnGroup(UnitCatalog.AntiTank, Faction.Aegis, PlayerId, PlayerColor, new Vector3(40f, 0f, -120f), 2);
-            SpawnGroup(UnitCatalog.Apc, Faction.Aegis, PlayerId, PlayerColor, new Vector3(0f, 0f, -140f), 1);
+            BuildCapturePoint("Альфа", new Vector3(-70f, 0f, -80f));
+            BuildCapturePoint("Браво", new Vector3(0f, 0f, 58f));
+            BuildCapturePoint("Чарли", new Vector3(80f, 0f, -40f));
 
-            // Противник: в обороне за мешками
-            SpawnGroup(Renamed(UnitCatalog.Rifleman, "Мотострелок"), Faction.Monolith, EnemyId, EnemyColor,
+            PlayerEconomy.Register(PlayerId, Faction.Aegis);
+            PlayerEconomy.Register(EnemyId, Faction.Monolith);
+
+            // Игрок: штаб, грузовик и ударная группа.
+            UnitFactory.Create("hq", Faction.Aegis, PlayerId, new Vector3(-30f, 0f, -175f), Vector3.forward);
+            UnitFactory.Create("truck", Faction.Aegis, PlayerId, new Vector3(-12f, 0f, -168f), Vector3.right);
+            SpawnGroup(UnitCatalog.Rifleman, Faction.Aegis, PlayerId, new Vector3(-20f, 0f, -120f), 7);
+            SpawnGroup(UnitCatalog.Medic, Faction.Aegis, PlayerId, new Vector3(-20f, 0f, -126f), 1);
+            SpawnGroup(UnitCatalog.MachineGunner, Faction.Aegis, PlayerId, new Vector3(20f, 0f, -120f), 2);
+            SpawnGroup(UnitCatalog.AntiTank, Faction.Aegis, PlayerId, new Vector3(40f, 0f, -120f), 1);
+            SpawnGroup(UnitCatalog.Apc, Faction.Aegis, PlayerId, new Vector3(0f, 0f, -140f), 1);
+
+            // Противник: штаб и казарма на севере, оборона за мешками у посёлка.
+            UnitFactory.Create("hq", Faction.Monolith, EnemyId, new Vector3(0f, 0f, 170f), Vector3.back);
+            UnitFactory.Create("barracks", Faction.Monolith, EnemyId, new Vector3(30f, 0f, 160f), Vector3.back);
+            SpawnGroup(Renamed(UnitCatalog.Rifleman, "Мотострелок"), Faction.Monolith, EnemyId,
                 new Vector3(0f, 0f, -3.8f), 7);
-            SpawnGroup(UnitCatalog.Medic, Faction.Monolith, EnemyId, EnemyColor, new Vector3(0f, 0f, 1f), 1);
-            SpawnGroup(UnitCatalog.MachineGunner, Faction.Monolith, EnemyId, EnemyColor, new Vector3(-16f, 0f, -4.5f), 1);
-            SpawnGroup(UnitCatalog.AntiTank, Faction.Monolith, EnemyId, EnemyColor, new Vector3(16f, 0f, -4.5f), 1);
-            SpawnGroup(Renamed(UnitCatalog.Apc, "БМП"), Faction.Monolith, EnemyId, EnemyColor, new Vector3(-42f, 0f, 0f), 1);
+            SpawnGroup(UnitCatalog.Medic, Faction.Monolith, EnemyId, new Vector3(0f, 0f, 1f), 1);
+            SpawnGroup(UnitCatalog.MachineGunner, Faction.Monolith, EnemyId, new Vector3(-16f, 0f, -4.5f), 1);
+            SpawnGroup(UnitCatalog.AntiTank, Faction.Monolith, EnemyId, new Vector3(16f, 0f, -4.5f), 1);
+            SpawnGroup(Renamed(UnitCatalog.Apc, "БМП"), Faction.Monolith, EnemyId, new Vector3(-42f, 0f, 0f), 1);
+            // Отделение охраняет точку «Браво» за посёлком.
+            SpawnGroup(Renamed(UnitCatalog.Rifleman, "Мотострелок"), Faction.Monolith, EnemyId,
+                new Vector3(0f, 0f, 62f), 3);
 
             // Пулемётчик и стрелок сидят в доме у дороги и стреляют из окон.
             GarrisonBuilding fortifiedHouse = houses[2];
-            foreach (Unit u in SpawnGroup(UnitCatalog.MachineGunner, Faction.Monolith, EnemyId, EnemyColor,
+            foreach (Unit u in SpawnGroup(UnitCatalog.MachineGunner, Faction.Monolith, EnemyId,
                          fortifiedHouse.EntrancePoint(new Vector3(8f, 0f, -20f)), 1))
                 fortifiedHouse.TryEnter(u);
-            foreach (Unit u in SpawnGroup(UnitCatalog.Rifleman, Faction.Monolith, EnemyId, EnemyColor,
+            foreach (Unit u in SpawnGroup(UnitCatalog.Rifleman, Faction.Monolith, EnemyId,
                          fortifiedHouse.EntrancePoint(new Vector3(8f, 0f, -20f)), 1))
                 fortifiedHouse.TryEnter(u);
 
-            Camera cam = SetupCamera(new Vector3(0f, 0f, -110f));
+            Camera cam = SetupCamera(new Vector3(-15f, 0f, -150f));
 
             var systems = new GameObject("BattleSystems");
             systems.AddComponent<VisibilitySystem>().Init(PlayerId);
-            systems.AddComponent<SelectionManager>().Init(cam, PlayerId);
+            var selection = systems.AddComponent<SelectionManager>();
+            selection.Init(cam, PlayerId);
+            systems.AddComponent<BuildPlacement>().Init(cam, PlayerId);
+            systems.AddComponent<EconomySystem>();
+            systems.AddComponent<BattleRules>().Init(PlayerId, EnemyId);
             systems.AddComponent<HealthBars>().Init(cam, PlayerId);
             systems.AddComponent<BattleHud>().Init(PlayerId);
+            systems.AddComponent<BasePanel>().Init(selection, cam, PlayerId);
             systems.AddComponent<ContainerLabels>().Init(cam, PlayerId);
             new GameObject("FogOfWar").AddComponent<FogOfWarOverlay>().Init(PlayerId, MapHalfSize);
 
@@ -198,99 +222,66 @@ namespace LineOfFire.Bootstrap
 
         // ---------- Юниты ----------
 
-        List<Unit> SpawnGroup(UnitDefinition def, Faction faction, int owner, Color color, Vector3 center, int count)
+        List<Unit> SpawnGroup(UnitDefinition def, Faction faction, int owner, Vector3 center, int count)
         {
             Vector3 facing = owner == PlayerId ? Vector3.forward : Vector3.back;
             float spacing = def.isVehicle ? 6f : 2.2f;
             var result = new List<Unit>(count);
             foreach (Vector3 p in Formation.Box(center, facing, count, spacing))
-                result.Add(CreateUnit(def, faction, owner, color, p, facing));
+                result.Add(UnitFactory.Create(def, faction, owner, p, facing));
             return result;
         }
 
-        Unit CreateUnit(UnitDefinition def, Faction faction, int owner, Color color, Vector3 position, Vector3 facing)
+        // ---------- Экономика на карте ----------
+
+        /// <summary>Склад топлива: бетонная площадка с цистернами. Грузовики возят отсюда топливо в штаб.</summary>
+        void BuildSupplyDepot(string name, Vector3 position)
         {
-            // Корневой объект без масштаба: у NavMeshAgent размеры задаются явно.
-            var root = new GameObject($"{def.displayName}_{owner}");
+            GameObject pad = Box(name, position, new Vector3(8f, 2.5f, 8f), DepotColor, CoverType.Heavy);
+            pad.AddComponent<SupplyDepot>();
+            for (int i = 0; i < 2; i++)
+            {
+                GameObject tank = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                tank.name = "FuelTank";
+                DestroyImmediate(tank.GetComponent<Collider>());
+                tank.transform.SetParent(pad.transform, false);
+                // Дочерний объект живёт в масштабе площадки (8 × 2.5 × 8).
+                tank.transform.localPosition = new Vector3(i == 0 ? -0.22f : 0.22f, 0.9f, 0f);
+                tank.transform.localScale = new Vector3(0.3f, 0.5f, 0.3f);
+                Paint(tank, FuelTankColor);
+            }
+        }
+
+        /// <summary>Точка снабжения: круг захвата и флагшток. Коллайдеров нет — они не мешают ни ходьбе, ни обзору.</summary>
+        void BuildCapturePoint(string name, Vector3 position)
+        {
+            var root = new GameObject($"CapturePoint_{name}");
+            root.transform.SetParent(environment);
             root.transform.position = position;
-            root.transform.rotation = Quaternion.LookRotation(facing);
 
-            // Визуальная заглушка
-            GameObject body = GameObject.CreatePrimitive(def.isVehicle ? PrimitiveType.Cube : PrimitiveType.Capsule);
-            body.name = "Body";
-            DestroyImmediate(body.GetComponent<Collider>());
-            body.transform.SetParent(root.transform, false);
-            if (def.isVehicle)
-            {
-                body.transform.localScale = new Vector3(2.6f, 2.2f, 6.5f);
-                body.transform.localPosition = new Vector3(0f, 1.1f, 0f);
-            }
-            else
-            {
-                body.transform.localScale = new Vector3(0.6f, def.height / 2f, 0.6f);
-                body.transform.localPosition = new Vector3(0f, def.height / 2f, 0f);
-            }
-            Paint(body, color);
+            GameObject disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            disc.name = "Area";
+            DestroyImmediate(disc.GetComponent<Collider>());
+            disc.transform.SetParent(root.transform, false);
+            disc.transform.localScale = new Vector3(CapturePoint.Radius * 2f, 0.02f, CapturePoint.Radius * 2f);
+            disc.transform.localPosition = new Vector3(0f, 0.04f, 0f);
 
-            // Пулемётчиков отличаем тёмным "стволом".
-            if (!def.isVehicle && def.weapon.burstSize >= 6)
-            {
-                GameObject gun = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                gun.name = "MG";
-                DestroyImmediate(gun.GetComponent<Collider>());
-                gun.transform.SetParent(root.transform, false);
-                gun.transform.localScale = new Vector3(0.15f, 0.15f, 1.1f);
-                gun.transform.localPosition = new Vector3(0.3f, 1.2f, 0.4f);
-                Paint(gun, new Color(0.1f, 0.1f, 0.1f));
-            }
+            GameObject pole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            pole.name = "Pole";
+            DestroyImmediate(pole.GetComponent<Collider>());
+            pole.transform.SetParent(root.transform, false);
+            pole.transform.localScale = new Vector3(0.15f, 3f, 0.15f);
+            pole.transform.localPosition = new Vector3(0f, 3f, 0f);
+            Paint(pole, new Color(0.2f, 0.2f, 0.2f));
 
-            // Гранатомётчика отличаем трубой на плече.
-            if (!def.isVehicle && def.weapon.vsArmor >= 1f)
-            {
-                GameObject tube = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                tube.name = "RPG";
-                DestroyImmediate(tube.GetComponent<Collider>());
-                tube.transform.SetParent(root.transform, false);
-                tube.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                tube.transform.localScale = new Vector3(0.18f, 0.6f, 0.18f);
-                tube.transform.localPosition = new Vector3(0.28f, 1.55f, 0.1f);
-                Paint(tube, new Color(0.25f, 0.3f, 0.2f));
-            }
+            GameObject flag = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            flag.name = "Flag";
+            DestroyImmediate(flag.GetComponent<Collider>());
+            flag.transform.SetParent(root.transform, false);
+            flag.transform.localScale = new Vector3(0.05f, 1.1f, 1.8f);
+            flag.transform.localPosition = new Vector3(0f, 5.3f, 0.95f);
 
-            // Медика отличаем белой повязкой.
-            if (def.isMedic)
-            {
-                GameObject band = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                band.name = "MedicBand";
-                DestroyImmediate(band.GetComponent<Collider>());
-                band.transform.SetParent(body.transform, false);
-                band.transform.localScale = new Vector3(1.05f, 0.08f, 1.05f);
-                band.transform.localPosition = new Vector3(0f, 0.35f, 0f);
-                Paint(band, Color.white);
-            }
-
-            // Коллайдер для клика мышью
-            var col = root.AddComponent<CapsuleCollider>();
-            col.radius = def.isVehicle ? 2f : 0.45f;
-            col.height = def.isVehicle ? 2.4f : def.height;
-            col.center = new Vector3(0f, col.height / 2f, 0f);
-
-            // Кольцо выделения
-            GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            ring.name = "SelectionRing";
-            DestroyImmediate(ring.GetComponent<Collider>());
-            ring.transform.SetParent(root.transform, false);
-            float ringSize = def.isVehicle ? 7f : 1.3f;
-            ring.transform.localScale = new Vector3(ringSize, 0.02f, ringSize);
-            ring.transform.localPosition = new Vector3(0f, 0.03f, 0f);
-            Paint(ring, SelectionColor);
-
-            // RequireComponent у Unit добавит NavMeshAgent сам.
-            Unit unit = root.AddComponent<Unit>();
-            unit.Configure(def, faction, owner, ring);
-            if (NavMesh.SamplePosition(position, out NavMeshHit hit, 5f, NavMesh.AllAreas))
-                unit.Agent.Warp(hit.position);
-            return unit;
+            root.AddComponent<CapturePoint>().Init(name, flag.GetComponent<Renderer>(), disc.GetComponent<Renderer>());
         }
 
         // ---------- Камера и свет ----------

@@ -1,3 +1,4 @@
+using LineOfFire.Base;
 using LineOfFire.Units;
 using UnityEngine;
 
@@ -16,16 +17,8 @@ namespace LineOfFire.UI
 
         void Update()
         {
-            if (result != null) return;
-            int own = 0, enemy = 0;
-            foreach (var u in Unit.All)
-            {
-                if (!u.IsAlive) continue;
-                if (u.OwnerId == localPlayerId) own++;
-                else enemy++;
-            }
-            if (enemy == 0) result = "Победа";
-            else if (own == 0) result = "Поражение";
+            if (result != null || !BattleRules.IsOver) return;
+            result = (BattleRules.WinnerId == localPlayerId ? "Победа" : "Поражение") + "\n" + BattleRules.Reason;
         }
 
         void OnGUI()
@@ -40,6 +33,7 @@ namespace LineOfFire.UI
             int own = 0, enemySeen = 0, inCover = 0, pinned = 0, wounded = 0;
             foreach (var u in Unit.All)
             {
+                if (u.IsStructure) continue;
                 if (u.OwnerId == localPlayerId)
                 {
                     if (u.IsWounded) { wounded++; continue; }
@@ -55,10 +49,10 @@ namespace LineOfFire.UI
                 $"Свои в строю: {own}   в укрытии: {inCover}   прижаты огнём: {pinned}   ранены: {wounded}   " +
                 $"противник в поле зрения: {enemySeen}", style);
             GUI.Label(new Rect(12, 30, 900, 24),
-                "ЛКМ — выбрать, рамка — выделить, ПКМ — идти / атаковать, Ctrl+1..9 — группа", style);
+                "ЛКМ — выбрать, рамка — выделить, ПКМ — идти / атаковать, Ctrl+1..9 — группа, U — высадить", style);
 
             if (result != null)
-                GUI.Label(new Rect(0, Screen.height / 2f - 40, Screen.width, 80), result, bigStyle);
+                GUI.Label(new Rect(0, Screen.height / 2f - 70, Screen.width, 140), result, bigStyle);
         }
     }
 }

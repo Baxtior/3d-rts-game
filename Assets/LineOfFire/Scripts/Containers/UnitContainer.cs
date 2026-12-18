@@ -67,7 +67,7 @@ namespace LineOfFire.Containers
 
         public virtual bool CanEnter(Unit unit)
         {
-            if (unit == null || !unit.IsAlive || unit.IsInside || unit.Definition.isVehicle) return false;
+            if (unit == null || !unit.IsAlive || unit.IsInside || !unit.IsInfantry) return false;
             if (!IsAvailable || occupants.Count >= Capacity) return false;
             return OwnerId < 0 || OwnerId == unit.OwnerId;
         }

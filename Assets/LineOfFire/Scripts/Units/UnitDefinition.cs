@@ -29,8 +29,11 @@ namespace LineOfFire.Units
     [Serializable]
     public class UnitDefinition
     {
+        [Tooltip("Ключ типа для приказов и найма, например rifleman")] public string key = "rifleman";
         public string displayName = "Стрелок";
         public bool isVehicle;
+        [Tooltip("Постройка: не двигается, строится, может производить юнитов")] public bool isStructure;
+        [Tooltip("Грузовик снабжения: сам возит топливо со склада в штаб")] public bool isTruck;
         public bool isArmored;
         [Tooltip("Медик: поднимает раненых своей стороны")] public bool isMedic;
         [Tooltip("Сколько пехотинцев везёт (0 — не транспорт)")] public int transportCapacity;
@@ -41,14 +44,51 @@ namespace LineOfFire.Units
         public float radius = 0.4f;
         public float height = 1.8f;
         public WeaponStats weapon = new WeaponStats();
+
+        [Header("Экономика")]
+        public int costSupply;
+        public int costFuel;
+        [Tooltip("Время найма или постройки, с")] public float buildTime = 10f;
+        [Tooltip("Размер постройки (ширина, высота, глубина), м")] public Vector3 footprint = new Vector3(10f, 5f, 10f);
+        [Tooltip("Кого нанимает эта постройка (ключи)")] public string[] produces = Array.Empty<string>();
+        [Tooltip("Что можно строить из этой постройки (ключи)")] public string[] builds = Array.Empty<string>();
+
+        public bool IsInfantry => !isVehicle && !isStructure;
+        public bool HasWeapon => weapon != null && weapon.range > 0f;
     }
 
     /// <summary>Каталог юнитов прототипа. Цифры — стартовый баланс, их будем крутить на плейтестах.</summary>
     public static class UnitCatalog
     {
+        /// <summary>Все ключи каталога.</summary>
+        public static readonly string[] Keys =
+            { "rifleman", "mg", "at", "medic", "apc", "truck", "hq", "barracks", "factory" };
+
+        /// <summary>Новое описание по ключу (каждый вызов — новый объект).</summary>
+        public static UnitDefinition Get(string key)
+        {
+            switch (key)
+            {
+                case "rifleman": return Rifleman;
+                case "mg": return MachineGunner;
+                case "at": return AntiTank;
+                case "medic": return Medic;
+                case "apc": return Apc;
+                case "truck": return Truck;
+                case "hq": return Headquarters;
+                case "barracks": return Barracks;
+                case "factory": return Factory;
+                default: return null;
+            }
+        }
+
+        static WeaponStats NoWeapon => new WeaponStats { name = "Нет", range = 0f, damage = 0f, suppression = 0f };
+
         public static UnitDefinition Rifleman => new UnitDefinition
         {
+            key = "rifleman",
             displayName = "Стрелок",
+            costSupply = 60, buildTime = 8f,
             maxHealth = 100f,
             sightRange = 60f,
             weapon = new WeaponStats
@@ -61,7 +101,9 @@ namespace LineOfFire.Units
 
         public static UnitDefinition MachineGunner => new UnitDefinition
         {
+            key = "mg",
             displayName = "Пулемётчик",
+            costSupply = 90, buildTime = 10f,
             maxHealth = 100f,
             sightRange = 60f,
             speed = 3.8f,
@@ -76,7 +118,9 @@ namespace LineOfFire.Units
         /// <summary>Гранатомётчик: против техники и укреплений, по пехоте почти бесполезен.</summary>
         public static UnitDefinition AntiTank => new UnitDefinition
         {
+            key = "at",
             displayName = "Гранатомётчик",
+            costSupply = 110, buildTime = 12f,
             maxHealth = 100f,
             sightRange = 55f,
             speed = 4.2f,
@@ -92,7 +136,9 @@ namespace LineOfFire.Units
 
         public static UnitDefinition Medic => new UnitDefinition
         {
+            key = "medic",
             displayName = "Медик",
+            costSupply = 70, buildTime = 8f,
             isMedic = true,
             maxHealth = 100f,
             sightRange = 55f,
@@ -107,7 +153,9 @@ namespace LineOfFire.Units
 
         public static UnitDefinition Apc => new UnitDefinition
         {
+            key = "apc",
             displayName = "БТР",
+            costSupply = 250, costFuel = 80, buildTime = 25f,
             isVehicle = true,
             isArmored = true,
             transportCapacity = 6,
@@ -124,6 +172,70 @@ namespace LineOfFire.Units
                 suppression = 22f,
                 tracerColor = new Color(1f, 0.55f, 0.2f)
             }
+        };
+    
+        public static UnitDefinition Truck => new UnitDefinition
+        {
+            key = "truck",
+            displayName = "Грузовик",
+            isVehicle = true,
+            isTruck = true,
+            costSupply = 80, buildTime = 10f,
+            maxHealth = 250f,
+            sightRange = 40f,
+            eyeHeight = 2.4f,
+            speed = 8f,
+            radius = 1.5f,
+            height = 2.6f,
+            weapon = NoWeapon
+        };
+
+        // ---------- Постройки ----------
+
+        public static UnitDefinition Headquarters => new UnitDefinition
+        {
+            key = "hq",
+            displayName = "Штаб",
+            isStructure = true,
+            isArmored = true,
+            maxHealth = 2500f,
+            sightRange = 45f,
+            eyeHeight = 5f,
+            buildTime = 60f,
+            footprint = new Vector3(14f, 6f, 12f),
+            produces = new[] { "truck" },
+            builds = new[] { "barracks", "factory" },
+            weapon = NoWeapon
+        };
+
+        public static UnitDefinition Barracks => new UnitDefinition
+        {
+            key = "barracks",
+            displayName = "Казарма",
+            isStructure = true,
+            isArmored = true,
+            costSupply = 150, buildTime = 20f,
+            maxHealth = 1200f,
+            sightRange = 35f,
+            eyeHeight = 4f,
+            footprint = new Vector3(12f, 4.5f, 8f),
+            produces = new[] { "rifleman", "mg", "at", "medic" },
+            weapon = NoWeapon
+        };
+
+        public static UnitDefinition Factory => new UnitDefinition
+        {
+            key = "factory",
+            displayName = "Завод техники",
+            isStructure = true,
+            isArmored = true,
+            costSupply = 300, buildTime = 30f,
+            maxHealth = 1500f,
+            sightRange = 35f,
+            eyeHeight = 6f,
+            footprint = new Vector3(16f, 7f, 14f),
+            produces = new[] { "apc" },
+            weapon = NoWeapon
         };
     }
 }

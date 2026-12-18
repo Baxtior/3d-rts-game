@@ -98,6 +98,14 @@ namespace LineOfFire.Units
         public float BleedOutFraction => BleedOutRemaining / BleedOutSeconds;
 
         public bool IsArmored => definition.isArmored;
+        public bool IsInfantry => definition.IsInfantry;
+        public bool IsStructure => definition.isStructure;
+
+        /// <summary>Готовность постройки 0..1. У всех остальных юнитов всегда 1.</summary>
+        public float ConstructionProgress { get; private set; } = 1f;
+        public bool IsConstructed => ConstructionProgress >= 1f;
+        /// <summary>Вызывается, когда стройка закончена.</summary>
+        public event Action<Unit> Constructed;
         public float Health { get; private set; }
         public float MaxHealth => definition.maxHealth;
         public float SightRange => definition.sightRange;
@@ -119,7 +127,8 @@ namespace LineOfFire.Units
         /// <summary>По юниту можно стрелять: в строю и не сидит в закрытой машине.</summary>
         public bool IsTargetable => IsAlive && (container == null || container.OccupantsTargetable);
         /// <summary>Юнит может стрелять и наблюдать.</summary>
-        public bool CanShoot => IsAlive && (container == null || container.OccupantsCanShoot)
+        public bool CanShoot => IsAlive && IsConstructed && definition.HasWeapon
+                                && (container == null || container.OccupantsCanShoot)
                                 && (modules == null || modules.CanFire);
         public bool CanObserve => IsAlive && (container == null || container.OccupantsCanShoot);
         public UnitCombat Combat => combat;
@@ -146,6 +155,18 @@ namespace LineOfFire.Units
             ownerId = owner;
             selectionMarker = marker;
             Health = def.maxHealth;
+
+            if (def.isStructure)
+            {
+                // Постройка не ходит: вместо агента — препятствие, вырезающее место в навигационной сетке.
+                agent.enabled = false;
+                var obstacle = GetComponent<NavMeshObstacle>();
+                if (obstacle == null) obstacle = gameObject.AddComponent<NavMeshObstacle>();
+                obstacle.shape = NavMeshObstacleShape.Box;
+                obstacle.size = def.footprint;
+                obstacle.center = new Vector3(0f, def.footprint.y / 2f, 0f);
+                obstacle.carving = true;
+            }
 
             agent.radius = def.radius;
             agent.height = def.height;
@@ -219,6 +240,12 @@ namespace LineOfFire.Units
             }
             if (IsDead) return;
 
+            if (!IsConstructed)
+            {
+                UpdateConstruction(dt);
+                return;
+            }
+
             if (Suppression > 0f && Time.time - lastSuppressedTime > SuppressionDecayDelay)
                 Suppression = Mathf.Max(0f, Suppression - SuppressionDecayPerSecond * dt);
 
@@ -260,7 +287,7 @@ namespace LineOfFire.Units
 
         public void AddSuppression(float amount, Unit attacker)
         {
-            if (!IsAlive || definition.isVehicle || amount <= 0f) return;
+            if (!IsAlive || !IsInfantry || amount <= 0f) return;
             Suppression = Mathf.Clamp(Suppression + amount, 0f, 100f);
             lastSuppressedTime = Time.time;
             if (attacker != null)
@@ -285,7 +312,7 @@ namespace LineOfFire.Units
             if (Health > 0f) return;
 
             // Пехота сначала ранена (один раз за бой), техника уничтожается сразу.
-            if (!definition.isVehicle && !hasBeenWounded && SimRandom.Chance(WoundChance)) BecomeWounded();
+            if (IsInfantry && !hasBeenWounded && SimRandom.Chance(WoundChance)) BecomeWounded();
             else Die();
         }
 
@@ -331,10 +358,38 @@ namespace LineOfFire.Units
             Destroy(gameObject);
         }
 
+        // ---------- Стройка ----------
+
+        /// <summary>Начать стройку: постройка появляется с 10% прочности и растёт до готовности.</summary>
+        public void BeginConstruction()
+        {
+            if (!IsStructure) return;
+            ConstructionProgress = 0f;
+            Health = MaxHealth * 0.1f;
+            ApplyConstructionVisual();
+        }
+
+        void UpdateConstruction(float dt)
+        {
+            float step = dt / Mathf.Max(1f, definition.buildTime);
+            ConstructionProgress = Mathf.Min(1f, ConstructionProgress + step);
+            Health = Mathf.Min(MaxHealth, Health + MaxHealth * 0.9f * step);
+            ApplyConstructionVisual();
+            if (IsConstructed) Constructed?.Invoke(this);
+        }
+
+        void ApplyConstructionVisual()
+        {
+            if (body == null) return;
+            float k = Mathf.Lerp(0.15f, 1f, ConstructionProgress);
+            body.localScale = new Vector3(bodyScale.x, bodyScale.y * k, bodyScale.z);
+            body.localPosition = new Vector3(bodyPosition.x, bodyPosition.y * k, bodyPosition.z);
+        }
+
         /// <summary>Подавленный боец пригибается к земле.</summary>
         void UpdatePose()
         {
-            if (body == null || definition.isVehicle) return;
+            if (body == null || !IsInfantry) return;
             float crouch = SuppressionState == SuppressionState.Suppressed ? 0.45f
                          : SuppressionState == SuppressionState.Pinned ? 0.75f : 1f;
             Vector3 targetScale = new Vector3(bodyScale.x, bodyScale.y * crouch, bodyScale.z);

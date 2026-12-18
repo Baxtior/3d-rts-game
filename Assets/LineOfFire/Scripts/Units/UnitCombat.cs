@@ -138,6 +138,8 @@ namespace LineOfFire.Units
                 bool antiArmor = weapon.vsArmor >= 1f;
                 if (other.IsArmored && weapon.vsArmor < 0.3f) score *= 4f;
                 if (antiArmor) score *= other.IsArmored ? 0.2f : 2f;
+                // Безоружные цели (постройки, грузовики) — только когда больше стрелять не в кого.
+                if (!other.Definition.HasWeapon) score *= 6f;
                 if (score >= bestScore) continue;
                 if (!LineOfSight.Check(self, other)) continue;
 
@@ -250,7 +252,7 @@ namespace LineOfFire.Units
             chance *= self.AccuracyFactor;
             if (target.IsMoving) chance *= 0.85f;
             // Технику проще поразить, чем пехоту.
-            if (target.Definition.isVehicle) chance *= 1.6f;
+            if (!target.IsInfantry) chance *= 1.6f; // технику и здания проще поразить
 
             chance *= 1f - CoverObject.GetProtection(target, self.EyePosition);
             return Mathf.Clamp(chance, 0.02f, 0.95f);

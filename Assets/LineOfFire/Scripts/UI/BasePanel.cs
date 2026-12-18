@@ -1,0 +1,224 @@
+using System.Collections.Generic;
+using LineOfFire.Base;
+using LineOfFire.Commands;
+using LineOfFire.Core;
+using LineOfFire.Economy;
+using LineOfFire.Selection;
+using LineOfFire.Units;
+using UnityEngine;
+
+namespace LineOfFire.UI
+{
+    /// <summary>
+    /// Панель базы (временная, на OnGUI):
+    /// справа вверху — ресурсы и точки; внизу — выбранная постройка: найм, очередь, стройка.
+    /// Также подписи над точками снабжения на карте.
+    /// </summary>
+    public class BasePanel : MonoBehaviour
+    {
+        [SerializeField] int localPlayerId;
+        [SerializeField] SelectionManager selection;
+        [SerializeField] Camera cam;
+
+        GUIStyle label;
+        GUIStyle small;
+        GUIStyle button;
+        GUIStyle pointLabel;
+        GUIStyle box;
+
+        public void Init(SelectionManager selectionManager, Camera camera, int playerId)
+        {
+            selection = selectionManager;
+            cam = camera;
+            localPlayerId = playerId;
+        }
+
+        void EnsureStyles()
+        {
+            if (label != null) return;
+            label = new GUIStyle(GUI.skin.label) { fontSize = 15 };
+            label.normal.textColor = Color.white;
+            small = new GUIStyle(label) { fontSize = 12, wordWrap = true };
+            button = new GUIStyle(GUI.skin.button) { fontSize = 13, wordWrap = true };
+            pointLabel = new GUIStyle(label) { fontSize = 13, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+            box = new GUIStyle(GUI.skin.box);
+        }
+
+        void OnGUI()
+        {
+            EnsureStyles();
+            if (cam == null) cam = Camera.main;
+            DrawCapturePoints();
+            DrawResources();
+            DrawSelectionPanel();
+        }
+
+        // ---------- Ресурсы ----------
+
+        void DrawResources()
+        {
+            PlayerEconomy.Stock s = PlayerEconomy.Get(localPlayerId);
+            var r = new Rect(Screen.width - 330, 8, 320, 92);
+            UIBlocker.Register(r);
+            GUI.Box(r, GUIContent.none, box);
+            GUI.Label(new Rect(r.x + 10, r.y + 6, 300, 22),
+                $"Снабжение: {Mathf.FloorToInt(s.Supply)}  (+{s.SupplyIncome:0.0}/с)", label);
+            GUI.Label(new Rect(r.x + 10, r.y + 28, 300, 22), $"Топливо: {Mathf.FloorToInt(s.Fuel)}", label);
+
+            int own = CapturePoint.CountOwnedBy(localPlayerId);
+            string dom = "";
+            float mine = BattleRules.DominationSeconds(localPlayerId);
+            if (mine > 0f) dom = $"  удержание {Format(BattleRules.DominationTime - mine)}";
+            else
+            {
+                foreach (int p in PlayerEconomy.Players)
+                {
+                    if (p == localPlayerId) continue;
+                    float t = BattleRules.DominationSeconds(p);
+                    if (t > 0f) dom = $"  враг удерживает: {Format(BattleRules.DominationTime - t)}";
+                }
+            }
+            GUI.Label(new Rect(r.x + 10, r.y + 50, 300, 22),
+                $"Точки: {own}/{CapturePoint.All.Count}{dom}", label);
+            if (BuildPlacement.IsActive)
+                GUI.Label(new Rect(r.x + 10, r.y + 70, 310, 22),
+                    $"Стройка: {BuildPlacement.PendingName} (R — поворот, Esc — отмена)", small);
+        }
+
+        static string Format(float seconds)
+        {
+            int s = Mathf.Max(0, Mathf.CeilToInt(seconds));
+            return $"{s / 60}:{s % 60:00}";
+        }
+
+        // ---------- Выбранная постройка ----------
+
+        void DrawSelectionPanel()
+        {
+            if (selection == null) return;
+            IReadOnlyList<Unit> sel = selection.Selected;
+            if (sel.Count == 0) return;
+
+            Unit structure = null;
+            SupplyTruck truck = null;
+            foreach (Unit u in sel)
+            {
+                if (u == null || !u.IsAlive) continue;
+                if (u.IsStructure && structure == null) structure = u;
+                if (truck == null) truck = u.GetComponent<SupplyTruck>();
+            }
+
+            if (structure != null) DrawStructure(structure);
+            else if (truck != null) DrawTruck(truck);
+        }
+
+        void DrawTruck(SupplyTruck truck)
+        {
+            var r = new Rect(12, Screen.height - 80, 420, 68);
+            UIBlocker.Register(r);
+            GUI.Box(r, GUIContent.none, box);
+            GUI.Label(new Rect(r.x + 10, r.y + 6, 400, 22), "Грузовик снабжения", label);
+            GUI.Label(new Rect(r.x + 10, r.y + 28, 400, 36),
+                truck.StatusText() + ". Сам возит топливо со склада в штаб. ПКМ — отправить в точку.", small);
+        }
+
+        void DrawStructure(Unit s)
+        {
+            UnitDefinition def = s.Definition;
+            var r = new Rect(12, Screen.height - 170, 620, 158);
+            UIBlocker.Register(r);
+            GUI.Box(r, GUIContent.none, box);
+
+            GUI.Label(new Rect(r.x + 10, r.y + 6, 400, 22),
+                $"{def.displayName}   {Mathf.CeilToInt(s.Health)}/{Mathf.CeilToInt(def.maxHealth)}", label);
+
+            if (!s.IsConstructed)
+            {
+                GUI.Label(new Rect(r.x + 10, r.y + 32, 600, 22),
+                    $"Строится: {Mathf.FloorToInt(s.ConstructionProgress * 100f)}%", label);
+                return;
+            }
+
+            float x = r.x + 10;
+            float y = r.y + 34;
+            const float bw = 112, bh = 44;
+
+            // Найм.
+            ProductionQueue queue = s.GetComponent<ProductionQueue>();
+            if (queue != null && def.produces != null)
+            {
+                foreach (string key in def.produces)
+                {
+                    UnitDefinition ud = UnitCatalog.Get(key);
+                    if (ud == null) continue;
+                    GUI.enabled = PlayerEconomy.CanAfford(localPlayerId, ud) && queue.Queue.Count < ProductionQueue.MaxQueue;
+                    if (GUI.Button(new Rect(x, y, bw, bh), $"{ud.displayName}\n{Cost(ud)}", button))
+                        CommandBus.Issue(new ProduceCommand(localPlayerId, s.Id, key));
+                    x += bw + 6;
+                }
+                GUI.enabled = true;
+            }
+
+            // Постройки (у штаба).
+            if (def.builds != null)
+            {
+                foreach (string key in def.builds)
+                {
+                    UnitDefinition bd = UnitCatalog.Get(key);
+                    if (bd == null) continue;
+                    GUI.enabled = PlayerEconomy.CanAfford(localPlayerId, bd);
+                    if (GUI.Button(new Rect(x, y, bw, bh), $"Построить: {bd.displayName}\n{Cost(bd)}", button))
+                        BuildPlacement.Begin(key);
+                    x += bw + 6;
+                }
+                GUI.enabled = true;
+            }
+
+            // Очередь: клик по элементу — отменить (деньги вернутся).
+            if (queue != null)
+            {
+                float qy = y + bh + 10;
+                GUI.Label(new Rect(r.x + 10, qy, 80, 22), "Очередь:", small);
+                float qx = r.x + 80;
+                for (int i = 0; i < queue.Queue.Count; i++)
+                {
+                    UnitDefinition qd = UnitCatalog.Get(queue.Queue[i]);
+                    string text = qd != null ? qd.displayName : queue.Queue[i];
+                    if (i == 0) text += $" {Mathf.FloorToInt(queue.Progress * 100f)}%";
+                    if (GUI.Button(new Rect(qx, qy, 96, 24), text, button))
+                    {
+                        CommandBus.Issue(new CancelProductionCommand(localPlayerId, s.Id, i));
+                        break;
+                    }
+                    qx += 100;
+                }
+                GUI.Label(new Rect(r.x + 10, qy + 30, 600, 36),
+                    "Клик по юниту в очереди — отменить. ПКМ по земле — точка сбора для новых юнитов.", small);
+            }
+        }
+
+        static string Cost(UnitDefinition d) =>
+            d.costFuel > 0 ? $"{d.costSupply} сн. + {d.costFuel} топл." : $"{d.costSupply} сн.";
+
+        // ---------- Точки на карте ----------
+
+        void DrawCapturePoints()
+        {
+            if (cam == null) return;
+            foreach (CapturePoint p in CapturePoint.All)
+            {
+                Vector3 sp = cam.WorldToScreenPoint(p.transform.position + Vector3.up * 7f);
+                if (sp.z <= 0f) continue;
+                string owner = p.OwnerId < 0 ? "ничья" : p.OwnerId == localPlayerId ? "наша" : "враг";
+                string text = $"{p.DisplayName} ({owner})";
+                if (p.IsContested) text += " — бой";
+                else if (p.Progress > 0f && p.Progress < 100f) text += $" {Mathf.FloorToInt(p.Progress)}%";
+                Color c = p.OwnerId < 0 ? Color.white : PlayerColors.For(p.OwnerId);
+                Color old = pointLabel.normal.textColor;
+                pointLabel.normal.textColor = c;
+                GUI.Label(new Rect(sp.x - 110, Screen.height - sp.y - 12, 220, 24), text, pointLabel);
+                pointLabel.normal.textColor = old;
+            }
+        }
+    }
+}

@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using LineOfFire.Base;
 using LineOfFire.Containers;
+using LineOfFire.Economy;
 using LineOfFire.Units;
 using UnityEngine;
 
@@ -66,6 +68,68 @@ namespace LineOfFire.Commands
         }
     }
 
+    /// <summary>Заложить постройку: key из каталога, точка и поворот (градусы вокруг Y).</summary>
+    public readonly struct BuildCommand
+    {
+        public readonly int PlayerId;
+        public readonly string Key;
+        public readonly Vector3 Position;
+        public readonly float Yaw;
+
+        public BuildCommand(int playerId, string key, Vector3 position, float yaw)
+        {
+            PlayerId = playerId;
+            Key = key;
+            Position = position;
+            Yaw = yaw;
+        }
+    }
+
+    /// <summary>Поставить юнита в очередь найма постройки.</summary>
+    public readonly struct ProduceCommand
+    {
+        public readonly int PlayerId;
+        public readonly int StructureId;
+        public readonly string Key;
+
+        public ProduceCommand(int playerId, int structureId, string key)
+        {
+            PlayerId = playerId;
+            StructureId = structureId;
+            Key = key;
+        }
+    }
+
+    /// <summary>Убрать юнита из очереди найма (деньги возвращаются).</summary>
+    public readonly struct CancelProductionCommand
+    {
+        public readonly int PlayerId;
+        public readonly int StructureId;
+        public readonly int Index;
+
+        public CancelProductionCommand(int playerId, int structureId, int index)
+        {
+            PlayerId = playerId;
+            StructureId = structureId;
+            Index = index;
+        }
+    }
+
+    /// <summary>Точка сбора для новых юнитов из построек.</summary>
+    public readonly struct RallyCommand
+    {
+        public readonly int PlayerId;
+        public readonly int[] StructureIds;
+        public readonly Vector3 Point;
+
+        public RallyCommand(int playerId, int[] structureIds, Vector3 point)
+        {
+            PlayerId = playerId;
+            StructureIds = structureIds;
+            Point = point;
+        }
+    }
+
     /// <summary>
     /// Все приказы игрока и ИИ проходят через эту шину.
     /// Сейчас приказ выполняется сразу. Для игры по локальной сети (недели 12–13)
@@ -84,6 +148,49 @@ namespace LineOfFire.Commands
 
         public static void Issue(UnloadCommand command) => Execute(command);
 
+        public static bool Issue(BuildCommand command) => Execute(command);
+
+        public static bool Issue(ProduceCommand command) => Execute(command);
+
+        public static void Issue(CancelProductionCommand command) => Execute(command);
+
+        public static void Issue(RallyCommand command) => Execute(command);
+
+        static bool Execute(BuildCommand command)
+        {
+            UnitDefinition def = UnitCatalog.Get(command.Key);
+            if (def == null || !def.isStructure) return false;
+            if (!BuildPlacement.IsValid(command.PlayerId, def, command.Position, command.Yaw)) return false;
+            if (!PlayerEconomy.TrySpend(command.PlayerId, def)) return false;
+            Unit hq = StructureUtil.FindHeadquarters(command.PlayerId);
+            Faction faction = hq != null ? hq.Faction : PlayerEconomy.Get(command.PlayerId).Faction;
+            Vector3 facing = Quaternion.Euler(0f, command.Yaw, 0f) * Vector3.forward;
+            UnitFactory.Create(def, faction, command.PlayerId, command.Position, facing, underConstruction: true);
+            return true;
+        }
+
+        static bool TryGetOwnStructure(int playerId, int id, out ProductionQueue queue)
+        {
+            queue = null;
+            if (!Unit.TryGet(id, out Unit u) || !u.IsAlive || u.OwnerId != playerId) return false;
+            queue = u.GetComponent<ProductionQueue>();
+            return queue != null;
+        }
+
+        static bool Execute(ProduceCommand command) =>
+            TryGetOwnStructure(command.PlayerId, command.StructureId, out var q) && q.TryEnqueue(command.Key);
+
+        static void Execute(CancelProductionCommand command)
+        {
+            if (TryGetOwnStructure(command.PlayerId, command.StructureId, out var q)) q.Cancel(command.Index);
+        }
+
+        static void Execute(RallyCommand command)
+        {
+            foreach (int id in command.StructureIds)
+                if (TryGetOwnStructure(command.PlayerId, id, out var q)) q.SetRallyPoint(command.Point);
+        }
+
         static void Execute(EnterCommand command)
         {
             if (!UnitContainer.TryGet(command.ContainerId, out UnitContainer target)) return;
@@ -91,7 +198,7 @@ namespace LineOfFire.Commands
             if (target is VehicleTransport t && t.OwnerId != command.PlayerId) return;
             foreach (var u in ResolveOwnUnits(command.PlayerId, command.UnitIds))
             {
-                if (u.Definition.isVehicle) continue;
+                if (!u.IsInfantry) continue;
                 u.Brain.OnEnterOrder(target);
             }
         }
@@ -123,6 +230,7 @@ namespace LineOfFire.Commands
             if (target.OwnerId == command.PlayerId) return;
             foreach (var u in ResolveOwnUnits(command.PlayerId, command.UnitIds))
             {
+                if (u.IsStructure || u.Brain == null) continue;
                 u.Brain.OnAttackOrder();
                 u.Combat.OrderAttack(target);
             }
@@ -131,6 +239,7 @@ namespace LineOfFire.Commands
         static void Execute(MoveCommand command)
         {
             var units = ResolveOwnUnits(command.PlayerId, command.UnitIds);
+            units.RemoveAll(u => u.IsStructure || u.Brain == null);
             if (units.Count == 0) return;
             // Приказ двигаться отменяет приказ атаки. Огонь по целям в пути юниты ведут сами.
             foreach (var u in units) u.Combat.ClearOrders();

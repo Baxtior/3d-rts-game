@@ -108,7 +108,7 @@ namespace LineOfFire.Units
         /// <summary>Приказ занять здание или сесть в машину.</summary>
         public void OnEnterOrder(UnitContainer target)
         {
-            if (target == null || self.Definition.isVehicle) return;
+            if (target == null || !self.IsInfantry) return;
             if (self.Container == target) return;
             if (self.IsInside) self.Container.Exit(self, target.transform.position);
             ReleaseCover();
@@ -132,6 +132,8 @@ namespace LineOfFire.Units
 
         void Update()
         {
+            // Постройки не ходят и не ищут укрытий.
+            if (self.IsStructure) return;
             if (!self.IsAlive)
             {
                 ReleaseCover();
@@ -158,7 +160,12 @@ namespace LineOfFire.Units
             }
 
             if (self.Definition.isMedic && UpdateMedic(dt)) return;
-            if (self.Definition.isVehicle) return;
+            if (!self.IsInfantry)
+            {
+                // Техника и постройки укрытий не ищут; технике нужно только понять, что приказ выполнен.
+                if (activity == Activity.MovingByOrder && self.HasArrived) activity = Activity.Idle;
+                return;
+            }
 
             switch (activity)
             {
@@ -303,7 +310,7 @@ namespace LineOfFire.Units
             float best = 120f * 120f;
             foreach (Unit u in Unit.All)
             {
-                if (!self.IsEnemyOf(u) || !u.IsAlive) continue;
+                if (!self.IsEnemyOf(u) || !u.IsAlive || !u.Definition.HasWeapon) continue;
                 if (!VisibilitySystem.IsVisibleTo(self.OwnerId, u)) continue;
                 float d = (u.transform.position - transform.position).sqrMagnitude;
                 if (d < best)

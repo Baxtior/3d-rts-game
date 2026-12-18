@@ -52,11 +52,13 @@ namespace LineOfFire.UI
                 if (u.IsDead || !u.RenderVisible || u.IsHiddenInside) continue;
                 bool own = u.OwnerId == localPlayerId;
 
-                float headHeight = u.IsWounded ? 0.8f : u.Definition.height + 0.6f;
+                float headHeight = u.IsWounded ? 0.8f
+                    : u.IsStructure ? u.Definition.footprint.y + 1.5f
+                    : u.Definition.height + 0.6f;
                 Vector3 sp = cam.WorldToScreenPoint(u.transform.position + Vector3.up * headHeight);
                 if (sp.z <= 0f) continue;
 
-                float width = u.Definition.isVehicle ? 50f : 28f;
+                float width = u.IsStructure ? 80f : u.Definition.isVehicle ? 50f : 28f;
                 float x = sp.x - width / 2f;
                 float y = Screen.height - sp.y;
 
