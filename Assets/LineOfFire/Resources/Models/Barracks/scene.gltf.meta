@@ -1,0 +1,271 @@
+fileFormatVersion: 2
+guid: 85c3112ec6e0f5340a71c7a79ad65227
+ScriptedImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 2
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+  script: {fileID: 11500000, guid: 715df9372183c47e389bb6e19fbc3b52, type: 3}
+  editorImportSettings:
+    generateSecondaryUVSet: 0
+  importSettings:
+    nodeNameMethod: 1
+    animationMethod: 2
+    generateMipMaps: 1
+    texturesReadable: 0
+    defaultMinFilterMode: 9729
+    defaultMagFilterMode: 9729
+    anisotropicFilterLevel: 1
+  instantiationSettings:
+    mask: -1
+    layer: 0
+    skinUpdateWhenOffscreen: 1
+    lightIntensityFactor: 1
+    sceneObjectCreation: 2
+  assetDependencies:
+  - type: 0
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\scene.bin
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\scene.bin
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Door_map_baseColor.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Door_map_baseColor.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Door_map_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Door_map_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Door_map_emissive.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Door_map_emissive.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Door_map_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Door_map_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Blast_Shutters_map_baseColor.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Blast_Shutters_map_baseColor.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Blast_Shutters_map_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Blast_Shutters_map_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Blast_Shutters_map_emissive.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Blast_Shutters_map_emissive.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Blast_Shutters_map_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Blast_Shutters_map_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Blast_Doors_map_baseColor.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Blast_Doors_map_baseColor.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Blast_Doors_map_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Blast_Doors_map_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Blast_Doors_map_emissive.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Blast_Doors_map_emissive.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Blast_Doors_map_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Blast_Doors_map_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Garage_Doors_map_baseColor.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Garage_Doors_map_baseColor.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Garage_Doors_map_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Garage_Doors_map_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Garage_Doors_map_emissive.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Garage_Doors_map_emissive.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Garage_Doors_map_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Garage_Doors_map_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Cameras_map_baseColor.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Cameras_map_baseColor.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Cameras_map_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Cameras_map_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Cameras_map_emissive.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Cameras_map_emissive.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Cameras_map_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Cameras_map_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Ceiling_map_baseColor.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Ceiling_map_baseColor.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Ceiling_map_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Ceiling_map_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Ceiling_map_emissive.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Ceiling_map_emissive.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Ceiling_map_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Ceiling_map_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Roof_map_baseColor.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Roof_map_baseColor.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Roof_map_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Roof_map_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Roof_map_emissive.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Roof_map_emissive.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Roof_map_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Roof_map_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Outside_Walls_map_baseColor.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Outside_Walls_map_baseColor.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Outside_Walls_map_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Outside_Walls_map_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Outside_Walls_map_emissive.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Outside_Walls_map_emissive.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Outside_Walls_map_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Outside_Walls_map_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Inside_Walls_map_baseColor.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Inside_Walls_map_baseColor.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Inside_Walls_map_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Inside_Walls_map_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Inside_Walls_map_emissive.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Inside_Walls_map_emissive.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Inside_Walls_map_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Inside_Walls_map_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Front_Entrance_map_baseColor.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Front_Entrance_map_baseColor.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Front_Entrance_map_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Front_Entrance_map_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Front_Entrance_map_emissive.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Front_Entrance_map_emissive.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Front_Entrance_map_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Front_Entrance_map_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Foundation_map_baseColor.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Foundation_map_baseColor.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Foundation_map_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Foundation_map_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Foundation_map_emissive.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Foundation_map_emissive.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Foundation_map_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Foundation_map_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Metal_Frame_map_baseColor.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Metal_Frame_map_baseColor.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Metal_Frame_map_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Metal_Frame_map_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Metal_Frame_map_emissive.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Metal_Frame_map_emissive.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Metal_Frame_map_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Metal_Frame_map_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Fuse_Box_map_baseColor.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Fuse_Box_map_baseColor.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Fuse_Box_map_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Fuse_Box_map_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Fuse_Box_map_emissive.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Fuse_Box_map_emissive.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Fuse_Box_map_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Fuse_Box_map_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Keypads_SecurityLight_Tracks_Brackets_mao_baseColor.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Keypads_SecurityLight_Tracks_Brackets_mao_baseColor.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Keypads_SecurityLight_Tracks_Brackets_mao_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Keypads_SecurityLight_Tracks_Brackets_mao_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Keypads_SecurityLight_Tracks_Brackets_mao_emissive.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Keypads_SecurityLight_Tracks_Brackets_mao_emissive.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Keypads_SecurityLight_Tracks_Brackets_mao_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Keypads_SecurityLight_Tracks_Brackets_mao_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Signs_map_baseColor.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Signs_map_baseColor.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Signs_map_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Signs_map_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Signs_map_emissive.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Signs_map_emissive.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Signs_map_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Signs_map_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Barricades_map_baseColor.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Barricades_map_baseColor.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Barricades_map_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Barricades_map_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Barricades_map_emissive.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Barricades_map_emissive.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Barricades_map_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Barricades_map_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Florescent_Lights_map_baseColor.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Florescent_Lights_map_baseColor.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Florescent_Lights_map_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Florescent_Lights_map_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Florescent_Lights_map_emissive.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Florescent_Lights_map_emissive.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Florescent_Lights_map_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Florescent_Lights_map_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Window_Frames_map_baseColor.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Window_Frames_map_baseColor.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Window_Frames_map_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Window_Frames_map_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Window_Frames_map_emissive.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Window_Frames_map_emissive.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Window_Frames_map_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Window_Frames_map_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Windows_map_baseColor.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Windows_map_baseColor.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Windows_map_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Windows_map_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Windows_map_emissive.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Windows_map_emissive.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Windows_map_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Windows_map_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Window_Glass_map_baseColor.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Window_Glass_map_baseColor.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Window_Glass_map_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Window_Glass_map_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Window_Glass_map_emissive.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Window_Glass_map_emissive.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\Barracks\textures\Window_Glass_map_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\Barracks\textures\Window_Glass_map_normal.png
+  reportItems: []
