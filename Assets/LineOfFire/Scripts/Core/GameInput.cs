@@ -39,6 +39,8 @@ namespace LineOfFire.Core
         }
 
         public static bool ShiftHeld => K != null && K.shiftKey.isPressed;
+        /// <summary>U — высадить десант / выйти из здания.</summary>
+        public static bool UnloadPressed => K != null && K.uKey.wasPressedThisFrame;
         public static bool CtrlHeld => K != null && K.ctrlKey.isPressed;
 
         public static Vector2 PanAxis
@@ -83,6 +85,7 @@ namespace LineOfFire.Core
         public static float Scroll => Mathf.Clamp(Input.mouseScrollDelta.y, -3f, 3f);
 
         public static bool ShiftHeld => Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+        public static bool UnloadPressed => Input.GetKeyDown(KeyCode.U);
         public static bool CtrlHeld => Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
 
         public static Vector2 PanAxis

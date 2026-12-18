@@ -49,7 +49,7 @@ namespace LineOfFire.UI
 
             foreach (Unit u in Unit.All)
             {
-                if (u.IsDead || !u.RenderVisible) continue;
+                if (u.IsDead || !u.RenderVisible || u.IsHiddenInside) continue;
                 bool own = u.OwnerId == localPlayerId;
 
                 float headHeight = u.IsWounded ? 0.8f : u.Definition.height + 0.6f;
@@ -66,6 +66,11 @@ namespace LineOfFire.UI
                     DrawBar(new Rect(x, y, width, 3f), u.BleedOutFraction, new Color(0.9f, 0.15f, 0.15f));
                     continue;
                 }
+
+                // Состояние модулей техники
+                string moduleStatus = u.Modules != null ? u.Modules.StatusText() : null;
+                if (moduleStatus != null)
+                    GUI.Label(new Rect(sp.x - 80f, y - 22f, 160f, 18f), moduleStatus, ModuleStyle());
 
                 bool damaged = u.Health < u.MaxHealth;
                 bool suppressed = u.Suppression > 5f;
@@ -97,6 +102,18 @@ namespace LineOfFire.UI
                 if (treating)
                     DrawBar(new Rect(x, y - 6f, width, 3f), u.Brain.TreatProgress, Color.white);
             }
+        }
+
+        GUIStyle moduleStyle;
+
+        GUIStyle ModuleStyle()
+        {
+            if (moduleStyle == null)
+            {
+                moduleStyle = new GUIStyle(GUI.skin.label) { fontSize = 12, alignment = TextAnchor.MiddleCenter };
+                moduleStyle.normal.textColor = new Color(1f, 0.75f, 0.3f);
+            }
+            return moduleStyle;
         }
 
         static void DrawBar(Rect r, float fraction, Color color)

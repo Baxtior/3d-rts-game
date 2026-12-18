@@ -75,9 +75,13 @@ namespace LineOfFire.Units
         {
             float dt = Time.deltaTime;
             UpdateTracer(dt);
-            if (!self.IsAlive) return;
+            if (!self.CanShoot)
+            {
+                currentTarget = null;
+                return;
+            }
 
-            if (forcedTarget != null && !forcedTarget.IsAlive)
+            if (forcedTarget != null && !forcedTarget.IsTargetable)
             {
                 forcedTarget = null;
                 if (chasing)
@@ -86,7 +90,7 @@ namespace LineOfFire.Units
                     self.Stop();
                 }
             }
-            if (currentTarget != null && !currentTarget.IsAlive) currentTarget = null;
+            if (currentTarget != null && !currentTarget.IsTargetable) currentTarget = null;
 
             retargetTimer -= dt;
             if (retargetTimer <= 0f)
@@ -108,7 +112,7 @@ namespace LineOfFire.Units
 
         bool CanEngage(Unit target)
         {
-            if (target == null || !target.IsAlive) return false;
+            if (target == null || !target.IsTargetable) return false;
             float range = weapon.range;
             if ((target.transform.position - transform.position).sqrMagnitude > range * range) return false;
             if (!VisibilitySystem.IsVisibleTo(self.OwnerId, target)) return false;
@@ -123,14 +127,17 @@ namespace LineOfFire.Units
 
             foreach (Unit other in Unit.All)
             {
-                if (!self.IsEnemyOf(other) || !other.IsAlive) continue;
+                if (!self.IsEnemyOf(other) || !other.IsTargetable) continue;
                 float d = (other.transform.position - transform.position).sqrMagnitude;
                 if (d > rangeSqr) continue;
                 if (!VisibilitySystem.IsVisibleTo(self.OwnerId, other)) continue;
 
                 // Пехотное оружие почти не берёт броню — предпочитаем пехоту.
+                // Противотанковое, наоборот, бережём для техники.
                 float score = d;
+                bool antiArmor = weapon.vsArmor >= 1f;
                 if (other.IsArmored && weapon.vsArmor < 0.3f) score *= 4f;
+                if (antiArmor) score *= other.IsArmored ? 0.2f : 2f;
                 if (score >= bestScore) continue;
                 if (!LineOfSight.Check(self, other)) continue;
 
@@ -179,7 +186,8 @@ namespace LineOfFire.Units
             {
                 shotsLeftInBurst = weapon.burstSize;
                 // Небольшой разброс паузы, чтобы отделение не стреляло "хором".
-                shotTimer = weapon.burstPause * (0.85f + 0.3f * SimRandom.Value());
+                float reload = self.Modules != null ? self.Modules.ReloadFactor : 1f;
+                shotTimer = weapon.burstPause * reload * (0.85f + 0.3f * SimRandom.Value());
             }
         }
 
@@ -203,8 +211,11 @@ namespace LineOfFire.Units
 
             if (hit)
             {
-                float damage = weapon.damage * (target.IsArmored ? weapon.vsArmor : 1f);
+                float damage = weapon.damage;
+                if (target.IsArmored)
+                    damage *= weapon.vsArmor * VehicleModules.ArmorFacingMultiplier(target, transform.position);
                 target.TakeDamage(damage, self);
+                if (target.Modules != null && !target.IsDead) target.Modules.OnHit(damage);
             }
         }
 
@@ -217,7 +228,7 @@ namespace LineOfFire.Units
             const float splashRadius = 3f;
             foreach (Unit u in Unit.All)
             {
-                if (!u.IsAlive || u.OwnerId != target.OwnerId) continue;
+                if (!u.IsTargetable || u.OwnerId != target.OwnerId) continue;
                 float d = (u.transform.position - target.transform.position).sqrMagnitude;
                 if (d > splashRadius * splashRadius) continue;
 

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using LineOfFire.Containers;
 using LineOfFire.Units;
 using UnityEngine;
 
@@ -37,6 +38,34 @@ namespace LineOfFire.Commands
         }
     }
 
+    /// <summary>Приказ занять здание или сесть в машину (по Id контейнера).</summary>
+    public readonly struct EnterCommand
+    {
+        public readonly int PlayerId;
+        public readonly int[] UnitIds;
+        public readonly int ContainerId;
+
+        public EnterCommand(int playerId, int[] unitIds, int containerId)
+        {
+            PlayerId = playerId;
+            UnitIds = unitIds;
+            ContainerId = containerId;
+        }
+    }
+
+    /// <summary>Приказ высадить десант из машин и вывести бойцов из зданий.</summary>
+    public readonly struct UnloadCommand
+    {
+        public readonly int PlayerId;
+        public readonly int[] UnitIds;
+
+        public UnloadCommand(int playerId, int[] unitIds)
+        {
+            PlayerId = playerId;
+            UnitIds = unitIds;
+        }
+    }
+
     /// <summary>
     /// Все приказы игрока и ИИ проходят через эту шину.
     /// Сейчас приказ выполняется сразу. Для игры по локальной сети (недели 12–13)
@@ -50,6 +79,31 @@ namespace LineOfFire.Commands
         public static void Issue(MoveCommand command) => Execute(command);
 
         public static void Issue(AttackCommand command) => Execute(command);
+
+        public static void Issue(EnterCommand command) => Execute(command);
+
+        public static void Issue(UnloadCommand command) => Execute(command);
+
+        static void Execute(EnterCommand command)
+        {
+            if (!UnitContainer.TryGet(command.ContainerId, out UnitContainer target)) return;
+            // В чужую машину сесть нельзя, в занятое врагом здание — тоже (проверит CanEnter).
+            if (target is VehicleTransport t && t.OwnerId != command.PlayerId) return;
+            foreach (var u in ResolveOwnUnits(command.PlayerId, command.UnitIds))
+            {
+                if (u.Definition.isVehicle) continue;
+                u.Brain.OnEnterOrder(target);
+            }
+        }
+
+        static void Execute(UnloadCommand command)
+        {
+            foreach (var u in ResolveOwnUnits(command.PlayerId, command.UnitIds))
+            {
+                if (u.Transport != null) u.Transport.Unload();
+                else if (u.IsInside) u.Container.Exit(u, u.transform.position);
+            }
+        }
 
         /// <summary>
         /// Свои живые юниты из списка Id. Чужими юнитами командовать нельзя — проверка здесь,

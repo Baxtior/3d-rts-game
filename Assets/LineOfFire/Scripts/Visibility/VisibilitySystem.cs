@@ -65,7 +65,8 @@ namespace LineOfFire.Visibility
             for (int i = 0; i < units.Count; i++)
             {
                 Unit observer = units[i];
-                if (!observer.IsAlive) continue;
+                // Наблюдают бойцы в строю, в том числе из окон; десант в машине — нет.
+                if (!observer.CanObserve) continue;
                 if (!visibleByPlayer.TryGetValue(observer.OwnerId, out var set))
                 {
                     set = new HashSet<int>();
@@ -78,6 +79,7 @@ namespace LineOfFire.Visibility
                     Unit target = units[j];
                     // Раненых тоже видно: они лежат на поле боя.
                     if (!observer.IsEnemyOf(target) || target.IsDead) continue;
+                    if (target.IsInside && !target.Container.OccupantsTargetable) continue;
                     if (set.Contains(target.Id)) continue; // уже видит кто-то другой
                     if ((target.transform.position - observer.transform.position).sqrMagnitude > rangeSqr) continue;
                     if (LineOfSight.Check(observer, target)) set.Add(target.Id);

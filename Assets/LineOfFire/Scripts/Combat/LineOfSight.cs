@@ -12,9 +12,17 @@ namespace LineOfFire.Combat
     {
         static readonly RaycastHit[] hits = new RaycastHit[32];
 
-        public static bool Check(Unit from, Unit to) => Check(from.EyePosition, to.EyePosition);
+        /// <summary>
+        /// Видимость между юнитами. Стены здания, в котором сидит один из них, обзор не закрывают:
+        /// бойцы смотрят и стреляют из окон.
+        /// </summary>
+        public static bool Check(Unit from, Unit to) =>
+            Check(from.EyePosition, to.EyePosition, ContainerCollider(from), ContainerCollider(to));
 
-        public static bool Check(Vector3 from, Vector3 to)
+        public static Collider ContainerCollider(Unit unit) =>
+            unit != null && unit.Container != null ? unit.Container.BlockingCollider : null;
+
+        public static bool Check(Vector3 from, Vector3 to, Collider ignoreA = null, Collider ignoreB = null)
         {
             Vector3 dir = to - from;
             float distance = dir.magnitude;
@@ -23,7 +31,9 @@ namespace LineOfFire.Combat
             int count = Physics.RaycastNonAlloc(from, dir / distance, hits, distance, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
-                if (hits[i].collider.GetComponentInParent<Unit>() != null) continue;
+                Collider c = hits[i].collider;
+                if (c == ignoreA || c == ignoreB) continue;
+                if (c.GetComponentInParent<Unit>() != null) continue;
                 return false;
             }
             return true;

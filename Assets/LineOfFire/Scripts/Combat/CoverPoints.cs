@@ -35,19 +35,22 @@ namespace LineOfFire.Combat
         public static void Generate(IEnumerable<CoverObject> covers)
         {
             points.Clear();
-            foreach (CoverObject cover in covers)
-            {
-                if (cover == null) continue;
-                Bounds b = cover.GetComponent<Collider>().bounds;
-                float minX = b.min.x - Offset, maxX = b.max.x + Offset;
-                float minZ = b.min.z - Offset, maxZ = b.max.z + Offset;
+            foreach (CoverObject cover in covers) Add(cover);
+        }
 
-                // Обходим прямоугольник вокруг укрытия.
-                AddEdge(cover, new Vector3(minX, 0f, minZ), new Vector3(maxX, 0f, minZ));
-                AddEdge(cover, new Vector3(maxX, 0f, minZ), new Vector3(maxX, 0f, maxZ));
-                AddEdge(cover, new Vector3(maxX, 0f, maxZ), new Vector3(minX, 0f, maxZ));
-                AddEdge(cover, new Vector3(minX, 0f, maxZ), new Vector3(minX, 0f, minZ));
-            }
+        /// <summary>Добавить точки вокруг нового укрытия (например, остова машины).</summary>
+        public static void Add(CoverObject cover)
+        {
+            if (cover == null) return;
+            Bounds b = cover.GetComponent<Collider>().bounds;
+            float minX = b.min.x - Offset, maxX = b.max.x + Offset;
+            float minZ = b.min.z - Offset, maxZ = b.max.z + Offset;
+
+            // Обходим прямоугольник вокруг укрытия.
+            AddEdge(cover, new Vector3(minX, 0f, minZ), new Vector3(maxX, 0f, minZ));
+            AddEdge(cover, new Vector3(maxX, 0f, minZ), new Vector3(maxX, 0f, maxZ));
+            AddEdge(cover, new Vector3(maxX, 0f, maxZ), new Vector3(minX, 0f, maxZ));
+            AddEdge(cover, new Vector3(minX, 0f, maxZ), new Vector3(minX, 0f, minZ));
         }
 
         static void AddEdge(CoverObject cover, Vector3 from, Vector3 to)
@@ -96,7 +99,7 @@ namespace LineOfFire.Combat
                 if (mustSee != null)
                 {
                     Vector3 eye = p.Position + Vector3.up * unit.Definition.eyeHeight;
-                    if (!LineOfSight.Check(eye, mustSee.EyePosition)) continue;
+                    if (!LineOfSight.Check(eye, mustSee.EyePosition, null, LineOfSight.ContainerCollider(mustSee))) continue;
                 }
 
                 best = p;

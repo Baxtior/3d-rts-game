@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using LineOfFire.Commands;
+using LineOfFire.Containers;
 using LineOfFire.Core;
 using LineOfFire.Units;
 using LineOfFire.Visibility;
@@ -62,6 +63,7 @@ namespace LineOfFire.Selection
 
             HandleLeftMouse();
             HandleRightMouse();
+            HandleUnload();
             HandleControlGroups();
         }
 
@@ -100,7 +102,14 @@ namespace LineOfFire.Selection
             {
                 if (additive && hitUnit.IsSelected) Deselect(hitUnit);
                 else Select(hitUnit);
+                return;
             }
+
+            // Клик по своему гарнизону — выделяем бойцов внутри.
+            GarrisonBuilding building = BuildingUnderCursor(screenPos);
+            if (building != null && building.OwnerId == localPlayerId)
+                foreach (Unit u in building.Occupants)
+                    if (u.IsAlive) Select(u);
         }
 
         void BoxSelect(Vector2 a, Vector2 b, bool additive)
@@ -111,7 +120,7 @@ namespace LineOfFire.Selection
 
             foreach (Unit u in Unit.All)
             {
-                if (u.OwnerId != localPlayerId || !u.IsAlive) continue;
+                if (u.OwnerId != localPlayerId || !u.IsAlive || u.IsHiddenInside) continue;
                 Vector3 sp = cam.WorldToScreenPoint(u.transform.position + Vector3.up * 0.9f);
                 if (sp.z > 0f && rect.Contains(sp)) Select(u);
             }
@@ -146,8 +155,41 @@ namespace LineOfFire.Selection
             var ids = new int[selected.Count];
             for (int i = 0; i < selected.Count; i++) ids[i] = selected[i].Id;
 
+            Vector2 mouse = GameInput.MousePosition;
+
+            // ПКМ по своей машине с десантным отделением — пехота садится в неё.
+            Unit clicked = UnitUnderCursor(mouse);
+            if (clicked != null && clicked.OwnerId == localPlayerId && clicked.Transport != null && HasInfantry())
+            {
+                CommandBus.Issue(new EnterCommand(localPlayerId, ids, clicked.Transport.Id));
+                MoveMarker.Spawn(clicked.transform.position, new Color(0.4f, 0.85f, 1f));
+                return;
+            }
+
+            // ПКМ по зданию: пустое или своё — занять, с врагом внутри — атаковать гарнизон.
+            GarrisonBuilding building = clicked == null ? BuildingUnderCursor(mouse) : null;
+            if (building != null)
+            {
+                if (building.OwnerId >= 0 && building.OwnerId != localPlayerId)
+                {
+                    foreach (Unit occupant in building.Occupants)
+                    {
+                        if (!occupant.IsTargetable || !VisibilitySystem.IsVisibleTo(localPlayerId, occupant)) continue;
+                        CommandBus.Issue(new AttackCommand(localPlayerId, ids, occupant.Id));
+                        MoveMarker.Spawn(building.EntrancePoint(selected[0].transform.position), new Color(1f, 0.3f, 0.25f));
+                        return;
+                    }
+                }
+                else if (HasInfantry())
+                {
+                    CommandBus.Issue(new EnterCommand(localPlayerId, ids, building.Id));
+                    MoveMarker.Spawn(building.EntrancePoint(selected[0].transform.position), new Color(0.4f, 0.85f, 1f));
+                    return;
+                }
+            }
+
             // ПКМ по видимому врагу — атака.
-            Unit enemy = UnitUnderCursor(GameInput.MousePosition);
+            Unit enemy = clicked;
             if (enemy != null && enemy.IsAlive && enemy.OwnerId != localPlayerId && VisibilitySystem.IsVisibleTo(localPlayerId, enemy))
             {
                 CommandBus.Issue(new AttackCommand(localPlayerId, ids, enemy.Id));
@@ -155,9 +197,33 @@ namespace LineOfFire.Selection
                 return;
             }
 
-            if (!TryGetGroundPoint(GameInput.MousePosition, out Vector3 point)) return;
+            if (!TryGetGroundPoint(mouse, out Vector3 point)) return;
             CommandBus.Issue(new MoveCommand(localPlayerId, ids, point));
             MoveMarker.Spawn(point, new Color(0.3f, 1f, 0.4f));
+        }
+
+        /// <summary>U — высадить десант из выделенных машин и вывести выделенных бойцов из зданий.</summary>
+        void HandleUnload()
+        {
+            if (!GameInput.UnloadPressed || selected.Count == 0) return;
+            var ids = new int[selected.Count];
+            for (int i = 0; i < selected.Count; i++) ids[i] = selected[i].Id;
+            CommandBus.Issue(new UnloadCommand(localPlayerId, ids));
+        }
+
+        bool HasInfantry()
+        {
+            foreach (Unit u in selected)
+                if (!u.Definition.isVehicle) return true;
+            return false;
+        }
+
+        GarrisonBuilding BuildingUnderCursor(Vector2 screenPos)
+        {
+            Ray ray = cam.ScreenPointToRay(screenPos);
+            if (Physics.Raycast(ray, out RaycastHit hit, 2000f))
+                return hit.collider.GetComponentInParent<GarrisonBuilding>();
+            return null;
         }
 
         Unit UnitUnderCursor(Vector2 screenPos)

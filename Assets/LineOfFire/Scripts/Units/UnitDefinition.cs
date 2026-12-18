@@ -33,6 +33,7 @@ namespace LineOfFire.Units
         public bool isVehicle;
         public bool isArmored;
         [Tooltip("Медик: поднимает раненых своей стороны")] public bool isMedic;
+        [Tooltip("Сколько пехотинцев везёт (0 — не транспорт)")] public int transportCapacity;
         public float maxHealth = 100f;
         [Tooltip("Дальность обзора, м")] public float sightRange = 60f;
         [Tooltip("Высота глаз / прицела, м")] public float eyeHeight = 1.6f;
@@ -72,6 +73,23 @@ namespace LineOfFire.Units
             }
         };
 
+        /// <summary>Гранатомётчик: против техники и укреплений, по пехоте почти бесполезен.</summary>
+        public static UnitDefinition AntiTank => new UnitDefinition
+        {
+            displayName = "Гранатомётчик",
+            maxHealth = 100f,
+            sightRange = 55f,
+            speed = 4.2f,
+            weapon = new WeaponStats
+            {
+                name = "РПГ", range = 45f, damage = 60f, burstSize = 1,
+                shotInterval = 0.1f, burstPause = 7f, accuracy = 0.4f, moveAccuracy = 0.1f,
+                vsArmor = 4f, // 60 × 4 = 240 по броне
+                suppression = 25f,
+                tracerColor = new Color(1f, 0.95f, 0.8f)
+            }
+        };
+
         public static UnitDefinition Medic => new UnitDefinition
         {
             displayName = "Медик",
@@ -92,6 +110,7 @@ namespace LineOfFire.Units
             displayName = "БТР",
             isVehicle = true,
             isArmored = true,
+            transportCapacity = 6,
             maxHealth = 600f,
             sightRange = 50f,
             eyeHeight = 2.4f,

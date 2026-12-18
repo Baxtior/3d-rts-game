@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using LineOfFire.Combat;
+using LineOfFire.Containers;
 using LineOfFire.Core;
 using LineOfFire.Visibility;
 using UnityEngine;
@@ -24,7 +25,8 @@ namespace LineOfFire.Units
             MovingToCover,
             InCover,
             GoingToPatient,
-            Treating
+            Treating,
+            Entering
         }
 
         const float ThinkInterval = 0.5f;
@@ -59,6 +61,9 @@ namespace LineOfFire.Units
         Unit patient;
         float treatTimer;
 
+        UnitContainer enterTarget;
+        float enterRepathTimer;
+
         public Activity CurrentActivity => activity;
         public bool InCover => activity == Activity.InCover;
         public CoverPoint Cover => cover;
@@ -85,6 +90,9 @@ namespace LineOfFire.Units
         /// <summary>Приказ двигаться: идём в точку, по прибытии займём укрытие рядом.</summary>
         public void OnMoveOrder(Vector3 destination, Vector3 facing)
         {
+            // Сидит в здании или машине — сначала выходит в сторону цели.
+            if (self.IsInside) self.Container.Exit(self, destination);
+            enterTarget = null;
             ReleaseCover();
             ReleasePatient();
             orderDestination = destination;
@@ -95,6 +103,20 @@ namespace LineOfFire.Units
 
             if (self.MoveTo(destination)) activity = Activity.MovingByOrder;
             else activity = Activity.Idle;
+        }
+
+        /// <summary>Приказ занять здание или сесть в машину.</summary>
+        public void OnEnterOrder(UnitContainer target)
+        {
+            if (target == null || self.Definition.isVehicle) return;
+            if (self.Container == target) return;
+            if (self.IsInside) self.Container.Exit(self, target.transform.position);
+            ReleaseCover();
+            ReleasePatient();
+            self.Combat.ClearOrders();
+            enterTarget = target;
+            enterRepathTimer = 0f;
+            activity = Activity.Entering;
         }
 
         /// <summary>Приказ атаковать: сближением занимается UnitCombat, мозг только отпускает укрытие.</summary>
@@ -120,6 +142,20 @@ namespace LineOfFire.Units
 
             float dt = Time.deltaTime;
             searchCooldown -= dt;
+
+            // В здании или машине: укрытия не ищем, стрельбой занимается UnitCombat.
+            if (self.IsInside)
+            {
+                ReleaseCover();
+                if (activity != Activity.Idle) activity = Activity.Idle;
+                return;
+            }
+
+            if (activity == Activity.Entering)
+            {
+                UpdateEntering(dt);
+                return;
+            }
 
             if (self.Definition.isMedic && UpdateMedic(dt)) return;
             if (self.Definition.isVehicle) return;
@@ -173,6 +209,35 @@ namespace LineOfFire.Units
             float radius = self.Combat.ForcedTarget != null ? AttackCoverRadius
                          : underFire ? UnderFireCoverRadius : IdleCoverRadius;
             TrySeekCover(transform.position, radius);
+        }
+
+        // ---------- Вход в здание / машину ----------
+
+        void UpdateEntering(float dt)
+        {
+            if (enterTarget == null || !enterTarget.CanEnter(self))
+            {
+                // Здание занято врагом, мест нет или машина уничтожена.
+                enterTarget = null;
+                activity = Activity.Idle;
+                return;
+            }
+
+            if (enterTarget.DistanceTo(transform.position) <= enterTarget.EnterDistance)
+            {
+                enterTarget.TryEnter(self);
+                enterTarget = null;
+                activity = Activity.Idle;
+                return;
+            }
+
+            // Машина может ехать — периодически пересчитываем путь к ней.
+            enterRepathTimer -= dt;
+            if (enterRepathTimer <= 0f)
+            {
+                enterRepathTimer = 0.5f;
+                self.MoveTo(enterTarget.EntrancePoint(transform.position));
+            }
         }
 
         // ---------- Укрытия ----------

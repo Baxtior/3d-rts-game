@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using LineOfFire.Containers;
 using LineOfFire.Core;
 using UnityEngine;
 using UnityEngine.AI;
@@ -65,6 +66,11 @@ namespace LineOfFire.Units
         NavMeshAgent agent;
         UnitCombat combat;
         UnitBrain brain;
+        VehicleModules modules;
+        VehicleTransport transport;
+        Collider clickCollider;
+        UnitContainer container;
+        bool hiddenInside;
         Renderer[] renderers = Array.Empty<Renderer>();
         bool renderVisible = true;
 
@@ -103,9 +109,23 @@ namespace LineOfFire.Units
             Suppression >= PinnedThreshold ? SuppressionState.Pinned : SuppressionState.Normal;
 
         public NavMeshAgent Agent => agent;
+        public VehicleModules Modules => modules;
+        public VehicleTransport Transport => transport;
+
+        /// <summary>Здание или машина, в которой сидит юнит (или null).</summary>
+        public UnitContainer Container => container;
+        public bool IsInside => container != null;
+        public bool IsHiddenInside => hiddenInside;
+        /// <summary>По юниту можно стрелять: в строю и не сидит в закрытой машине.</summary>
+        public bool IsTargetable => IsAlive && (container == null || container.OccupantsTargetable);
+        /// <summary>Юнит может стрелять и наблюдать.</summary>
+        public bool CanShoot => IsAlive && (container == null || container.OccupantsCanShoot)
+                                && (modules == null || modules.CanFire);
+        public bool CanObserve => IsAlive && (container == null || container.OccupantsCanShoot);
         public UnitCombat Combat => combat;
         public UnitBrain Brain => brain;
-        public bool IsMoving => agent != null && agent.velocity.sqrMagnitude > 0.25f;
+        public bool IsMoving => AgentReady && agent.velocity.sqrMagnitude > 0.25f;
+        bool AgentReady => agent != null && agent.enabled && agent.isOnNavMesh;
 
         /// <summary>Последний, кто по нам стрелял, и когда.</summary>
         public Unit LastAttacker { get; private set; }
@@ -141,6 +161,19 @@ namespace LineOfFire.Units
 
             brain = GetComponent<UnitBrain>();
             if (brain == null) brain = gameObject.AddComponent<UnitBrain>();
+
+            if (def.isVehicle)
+            {
+                modules = GetComponent<VehicleModules>();
+                if (modules == null) modules = gameObject.AddComponent<VehicleModules>();
+            }
+            if (def.transportCapacity > 0)
+            {
+                transport = GetComponent<VehicleTransport>();
+                if (transport == null) transport = gameObject.AddComponent<VehicleTransport>();
+                transport.SetCapacity(def.transportCapacity);
+            }
+            clickCollider = GetComponent<Collider>();
 
             body = transform.Find("Body");
             if (body != null)
@@ -189,7 +222,7 @@ namespace LineOfFire.Units
             if (Suppression > 0f && Time.time - lastSuppressedTime > SuppressionDecayDelay)
                 Suppression = Mathf.Max(0f, Suppression - SuppressionDecayPerSecond * dt);
 
-            agent.speed = definition.speed * SpeedFactor;
+            if (agent.enabled) agent.speed = definition.speed * SpeedFactor;
             UpdatePose();
         }
 
@@ -198,7 +231,7 @@ namespace LineOfFire.Units
         {
             get
             {
-                if (definition.isVehicle) return 1f;
+                if (definition.isVehicle) return modules != null ? modules.SpeedFactor : 1f;
                 switch (SuppressionState)
                 {
                     case SuppressionState.Suppressed: return 0.3f;
@@ -213,6 +246,7 @@ namespace LineOfFire.Units
         {
             get
             {
+                if (modules != null) return modules.AccuracyFactor;
                 switch (SuppressionState)
                 {
                     case SuppressionState.Suppressed: return 0.25f;
@@ -290,6 +324,9 @@ namespace LineOfFire.Units
             if (IsDead) return;
             IsDead = true;
             IsWounded = false;
+            if (container != null) container.Exit(this, transform.position);
+            if (transport != null) transport.EjectAll(LastAttacker);
+            if (definition.isVehicle) global::LineOfFire.Combat.Wreck.Spawn(this);
             Died?.Invoke(this);
             Destroy(gameObject);
         }
@@ -318,13 +355,49 @@ namespace LineOfFire.Units
         {
             if (renderVisible == visible) return;
             renderVisible = visible;
+            ApplyRenderers();
+        }
+
+        void ApplyRenderers()
+        {
+            bool show = renderVisible && !hiddenInside;
             foreach (var r in renderers)
             {
                 if (r == null) continue;
                 if (selectionMarker != null && r.gameObject == selectionMarker) continue;
-                r.enabled = visible;
+                r.enabled = show;
             }
-            if (selectionMarker != null) selectionMarker.SetActive(IsSelected && visible);
+            if (selectionMarker != null) selectionMarker.SetActive(IsSelected && show);
+        }
+
+        // ---------- Здания и машины ----------
+
+        /// <summary>Вызывается контейнером: юнит садится внутрь.</summary>
+        public void EnterContainer(UnitContainer target, Vector3 seat, Transform parent, bool hide)
+        {
+            Stop();
+            agent.enabled = false;
+            container = target;
+            transform.SetParent(parent, true);
+            transform.position = seat;
+            hiddenInside = hide;
+            // Клик по дому или машине должен попадать в них, а не в бойца внутри.
+            if (clickCollider != null) clickCollider.enabled = false;
+            if (hide && IsSelected) SetSelected(false);
+            ApplyRenderers();
+        }
+
+        /// <summary>Вызывается контейнером: юнит выходит в точку на земле.</summary>
+        public void ExitContainer(Vector3 groundPosition)
+        {
+            container = null;
+            hiddenInside = false;
+            transform.SetParent(null, true);
+            transform.position = groundPosition;
+            agent.enabled = true;
+            if (agent.isOnNavMesh) agent.Warp(groundPosition);
+            if (clickCollider != null) clickCollider.enabled = true;
+            ApplyRenderers();
         }
 
         public bool RenderVisible => renderVisible;
@@ -335,7 +408,7 @@ namespace LineOfFire.Units
         public bool MoveTo(Vector3 destination)
         {
             if (IsWounded || IsDead) return false;
-            if (agent == null || !agent.isOnNavMesh) return false;
+            if (!AgentReady) return false;
             if (NavMesh.SamplePosition(destination, out NavMeshHit hit, 6f, NavMesh.AllAreas))
             {
                 agent.isStopped = false;
@@ -349,7 +422,7 @@ namespace LineOfFire.Units
         {
             get
             {
-                if (agent == null || !agent.isOnNavMesh) return true;
+                if (!AgentReady) return true;
                 if (agent.pathPending) return false;
                 return agent.remainingDistance <= agent.stoppingDistance + 0.3f;
             }
@@ -357,7 +430,7 @@ namespace LineOfFire.Units
 
         public void Stop()
         {
-            if (agent != null && agent.isOnNavMesh)
+            if (AgentReady)
             {
                 agent.isStopped = true;
                 agent.ResetPath();

@@ -1,6 +1,7 @@
 using LineOfFire.CameraControl;
 using LineOfFire.Combat;
 using LineOfFire.Commands;
+using LineOfFire.Containers;
 using LineOfFire.Core;
 using LineOfFire.Selection;
 using LineOfFire.UI;
@@ -38,6 +39,7 @@ namespace LineOfFire.Bootstrap
 
         Transform environment;
         readonly List<CoverObject> covers = new List<CoverObject>();
+        readonly List<GarrisonBuilding> houses = new List<GarrisonBuilding>();
 
         void Awake()
         {
@@ -49,6 +51,8 @@ namespace LineOfFire.Bootstrap
             BuildEnemyDefenseLine(-6f);
             BuildTreeLine(new Vector3(-60f, 0f, -40f), new Vector3(70f, 0f, -55f), 26);
             BuildMidfieldCover();
+            // Коллайдеры должны встать на свои места до расчёта сетки и точек укрытий.
+            Physics.SyncTransforms();
             BakeNavMesh(ground);
             CoverPoints.Generate(covers);
 
@@ -56,6 +60,7 @@ namespace LineOfFire.Bootstrap
             SpawnGroup(UnitCatalog.Rifleman, Faction.Aegis, PlayerId, PlayerColor, new Vector3(-20f, 0f, -120f), 7);
             SpawnGroup(UnitCatalog.Medic, Faction.Aegis, PlayerId, PlayerColor, new Vector3(-20f, 0f, -126f), 1);
             SpawnGroup(UnitCatalog.MachineGunner, Faction.Aegis, PlayerId, PlayerColor, new Vector3(20f, 0f, -120f), 4);
+            SpawnGroup(UnitCatalog.AntiTank, Faction.Aegis, PlayerId, PlayerColor, new Vector3(40f, 0f, -120f), 2);
             SpawnGroup(UnitCatalog.Apc, Faction.Aegis, PlayerId, PlayerColor, new Vector3(0f, 0f, -140f), 1);
 
             // Противник: в обороне за мешками
@@ -63,7 +68,17 @@ namespace LineOfFire.Bootstrap
                 new Vector3(0f, 0f, -3.8f), 7);
             SpawnGroup(UnitCatalog.Medic, Faction.Monolith, EnemyId, EnemyColor, new Vector3(0f, 0f, 1f), 1);
             SpawnGroup(UnitCatalog.MachineGunner, Faction.Monolith, EnemyId, EnemyColor, new Vector3(-16f, 0f, -4.5f), 1);
-            SpawnGroup(UnitCatalog.MachineGunner, Faction.Monolith, EnemyId, EnemyColor, new Vector3(16f, 0f, -4.5f), 1);
+            SpawnGroup(UnitCatalog.AntiTank, Faction.Monolith, EnemyId, EnemyColor, new Vector3(16f, 0f, -4.5f), 1);
+            SpawnGroup(Renamed(UnitCatalog.Apc, "БМП"), Faction.Monolith, EnemyId, EnemyColor, new Vector3(-42f, 0f, 0f), 1);
+
+            // Пулемётчик и стрелок сидят в доме у дороги и стреляют из окон.
+            GarrisonBuilding fortifiedHouse = houses[2];
+            foreach (Unit u in SpawnGroup(UnitCatalog.MachineGunner, Faction.Monolith, EnemyId, EnemyColor,
+                         fortifiedHouse.EntrancePoint(new Vector3(8f, 0f, -20f)), 1))
+                fortifiedHouse.TryEnter(u);
+            foreach (Unit u in SpawnGroup(UnitCatalog.Rifleman, Faction.Monolith, EnemyId, EnemyColor,
+                         fortifiedHouse.EntrancePoint(new Vector3(8f, 0f, -20f)), 1))
+                fortifiedHouse.TryEnter(u);
 
             Camera cam = SetupCamera(new Vector3(0f, 0f, -110f));
 
@@ -72,6 +87,7 @@ namespace LineOfFire.Bootstrap
             systems.AddComponent<SelectionManager>().Init(cam, PlayerId);
             systems.AddComponent<HealthBars>().Init(cam, PlayerId);
             systems.AddComponent<BattleHud>().Init(PlayerId);
+            systems.AddComponent<ContainerLabels>().Init(cam, PlayerId);
             new GameObject("FogOfWar").AddComponent<FogOfWarOverlay>().Init(PlayerId, MapHalfSize);
 
             EnsureLight();
@@ -108,7 +124,10 @@ namespace LineOfFire.Bootstrap
             for (int i = 0; i < offsets.Length; i++)
             {
                 float w = 8f + (i % 3) * 2f, d = 10f, h = 5f + (i % 2) * 3f;
-                Box($"House_{i + 1}", center + offsets[i], new Vector3(w, h, d), HouseColor, CoverType.Heavy);
+                GameObject house = Box($"House_{i + 1}", center + offsets[i], new Vector3(w, h, d), HouseColor, CoverType.Heavy);
+                var garrison = house.AddComponent<GarrisonBuilding>();
+                garrison.SetName($"Дом {i + 1}");
+                houses.Add(garrison);
             }
         }
 
@@ -179,12 +198,14 @@ namespace LineOfFire.Bootstrap
 
         // ---------- Юниты ----------
 
-        void SpawnGroup(UnitDefinition def, Faction faction, int owner, Color color, Vector3 center, int count)
+        List<Unit> SpawnGroup(UnitDefinition def, Faction faction, int owner, Color color, Vector3 center, int count)
         {
             Vector3 facing = owner == PlayerId ? Vector3.forward : Vector3.back;
             float spacing = def.isVehicle ? 6f : 2.2f;
+            var result = new List<Unit>(count);
             foreach (Vector3 p in Formation.Box(center, facing, count, spacing))
-                CreateUnit(def, faction, owner, color, p, facing);
+                result.Add(CreateUnit(def, faction, owner, color, p, facing));
+            return result;
         }
 
         Unit CreateUnit(UnitDefinition def, Faction faction, int owner, Color color, Vector3 position, Vector3 facing)
@@ -221,6 +242,19 @@ namespace LineOfFire.Bootstrap
                 gun.transform.localScale = new Vector3(0.15f, 0.15f, 1.1f);
                 gun.transform.localPosition = new Vector3(0.3f, 1.2f, 0.4f);
                 Paint(gun, new Color(0.1f, 0.1f, 0.1f));
+            }
+
+            // Гранатомётчика отличаем трубой на плече.
+            if (!def.isVehicle && def.weapon.vsArmor >= 1f)
+            {
+                GameObject tube = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                tube.name = "RPG";
+                DestroyImmediate(tube.GetComponent<Collider>());
+                tube.transform.SetParent(root.transform, false);
+                tube.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                tube.transform.localScale = new Vector3(0.18f, 0.6f, 0.18f);
+                tube.transform.localPosition = new Vector3(0.28f, 1.55f, 0.1f);
+                Paint(tube, new Color(0.25f, 0.3f, 0.2f));
             }
 
             // Медика отличаем белой повязкой.
