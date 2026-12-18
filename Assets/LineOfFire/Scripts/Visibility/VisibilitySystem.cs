@@ -57,12 +57,19 @@ namespace LineOfFire.Visibility
             return instance.visibleByPlayer.TryGetValue(player, out var set) && set.Contains(target.Id);
         }
 
+        // Кэш позиций на время одного пересчёта: обращение к transform в двойном цикле дорогое.
+        Vector3[] positions = new Vector3[0];
+
         void Recompute()
         {
             foreach (var set in visibleByPlayer.Values) set.Clear();
 
             var units = Unit.All;
-            for (int i = 0; i < units.Count; i++)
+            int count = units.Count;
+            if (positions.Length < count) positions = new Vector3[count * 2];
+            for (int i = 0; i < count; i++) positions[i] = units[i].transform.position;
+
+            for (int i = 0; i < count; i++)
             {
                 Unit observer = units[i];
                 // Наблюдают бойцы в строю, в том числе из окон; десант в машине — нет.
@@ -73,15 +80,19 @@ namespace LineOfFire.Visibility
                     visibleByPlayer[observer.OwnerId] = set;
                 }
 
-                float rangeSqr = observer.SightRange * observer.SightRange;
-                for (int j = 0; j < units.Count; j++)
+                float range = observer.SightRange;
+                float rangeSqr = range * range;
+                Vector3 from = positions[i];
+                for (int j = 0; j < count; j++)
                 {
+                    Vector3 d = positions[j] - from;
+                    // Сначала дешёвая проверка дистанции, потом всё остальное.
+                    if (d.x * d.x + d.z * d.z > rangeSqr) continue;
                     Unit target = units[j];
                     // Раненых тоже видно: они лежат на поле боя.
                     if (!observer.IsEnemyOf(target) || target.IsDead) continue;
-                    if (target.IsInside && !target.Container.OccupantsTargetable) continue;
                     if (set.Contains(target.Id)) continue; // уже видит кто-то другой
-                    if ((target.transform.position - observer.transform.position).sqrMagnitude > rangeSqr) continue;
+                    if (target.IsInside && !target.Container.OccupantsTargetable) continue;
                     if (LineOfSight.Check(observer, target)) set.Add(target.Id);
                 }
             }

@@ -61,7 +61,7 @@ namespace LineOfFire.CameraControl
             ApplyCameraTransform();
         }
 
-        void Update()
+        void LateUpdate()
         {
             // unscaledDeltaTime: камера работает и на паузе.
             float dt = Time.unscaledDeltaTime;

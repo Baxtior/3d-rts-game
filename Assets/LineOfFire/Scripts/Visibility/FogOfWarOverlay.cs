@@ -70,38 +70,55 @@ namespace LineOfFire.Visibility
             Redraw();
         }
 
+        bool[] visibleNow;
+
+        /// <summary>
+        /// Перерисовка тумана. Раньше для каждого пикселя перебирались все юниты
+        /// (128×128 пикселей × 100 юнитов = 1,6 млн проверок раз в 0,2 с) — отсюда были рывки картинки.
+        /// Теперь каждый юнит "закрашивает" только квадрат вокруг себя.
+        /// </summary>
         void Redraw()
         {
+            int n = resolution * resolution;
+            if (visibleNow == null || visibleNow.Length != n) visibleNow = new bool[n];
+            System.Array.Clear(visibleNow, 0, n);
+
             float cell = mapHalfSize * 2f / resolution;
             var units = Unit.All;
-
-            for (int y = 0; y < resolution; y++)
+            for (int u = 0; u < units.Count; u++)
             {
-                // Quad повёрнут на 90° по X: строка текстуры y соответствует мировой оси Z.
-                float wz = -mapHalfSize + (y + 0.5f) * cell;
-                for (int x = 0; x < resolution; x++)
+                Unit unit = units[u];
+                if (unit.OwnerId != localPlayerId || !unit.IsAlive) continue;
+                Vector3 p = unit.transform.position;
+                float r = unit.SightRange;
+                float r2 = r * r;
+
+                // Квадрат пикселей, в который попадает круг обзора.
+                int x0 = Mathf.Max(0, Mathf.FloorToInt((p.x - r + mapHalfSize) / cell));
+                int x1 = Mathf.Min(resolution - 1, Mathf.FloorToInt((p.x + r + mapHalfSize) / cell));
+                int y0 = Mathf.Max(0, Mathf.FloorToInt((p.z - r + mapHalfSize) / cell));
+                int y1 = Mathf.Min(resolution - 1, Mathf.FloorToInt((p.z + r + mapHalfSize) / cell));
+
+                for (int y = y0; y <= y1; y++)
                 {
-                    float wx = -mapHalfSize + (x + 0.5f) * cell;
-                    int i = y * resolution + x;
-
-                    bool visible = false;
-                    for (int u = 0; u < units.Count; u++)
+                    // Quad повёрнут на 90° по X: строка текстуры y соответствует мировой оси Z.
+                    float dz = p.z - (-mapHalfSize + (y + 0.5f) * cell);
+                    float dz2 = dz * dz;
+                    int row = y * resolution;
+                    for (int x = x0; x <= x1; x++)
                     {
-                        Unit unit = units[u];
-                        if (unit.OwnerId != localPlayerId || !unit.IsAlive) continue;
-                        Vector3 p = unit.transform.position;
-                        float dx = p.x - wx, dz = p.z - wz;
-                        if (dx * dx + dz * dz <= unit.SightRange * unit.SightRange)
-                        {
-                            visible = true;
-                            break;
-                        }
+                        float dx = p.x - (-mapHalfSize + (x + 0.5f) * cell);
+                        if (dx * dx + dz2 <= r2) visibleNow[row + x] = true;
                     }
-
-                    if (visible) explored[i] = true;
-                    float alpha = visible ? 0f : explored[i] ? ExploredAlpha : UnexploredAlpha;
-                    pixels[i] = new Color32(8, 10, 14, (byte)(alpha * 255f));
                 }
+            }
+
+            for (int i = 0; i < n; i++)
+            {
+                bool visible = visibleNow[i];
+                if (visible) explored[i] = true;
+                float alpha = visible ? 0f : explored[i] ? ExploredAlpha : UnexploredAlpha;
+                pixels[i] = new Color32(8, 10, 14, (byte)(alpha * 255f));
             }
 
             texture.SetPixels32(pixels);
