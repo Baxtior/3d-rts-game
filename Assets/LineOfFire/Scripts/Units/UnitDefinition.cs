@@ -49,6 +49,12 @@ namespace LineOfFire.Units
         [Tooltip("Дальность обзора, м")] public float sightRange = 60f;
         [Tooltip("Высота глаз / прицела, м")] public float eyeHeight = 1.6f;
         public float speed = 4.5f;
+        [Header("Физика")]
+        [Tooltip("Боевая масса, кг (у пехоты — сам боец без снаряжения)")] public float massKg = 80f;
+        [Tooltip("Вес снаряжения бойца, кг: оружие, боекомплект, броня")] public float loadKg;
+        [Tooltip("Мощность двигателя, кВт (техника)")] public float enginePowerKw;
+        [Tooltip("Гусеничная: разворачивается на месте")] public bool tracked;
+        [Tooltip("Радиус разворота колёсной машины, м")] public float turnRadius = 12f;
         public float radius = 0.4f;
         public float height = 1.8f;
         public WeaponStats weapon = new WeaponStats();
@@ -105,6 +111,8 @@ namespace LineOfFire.Units
             costSupply = 60, buildTime = 8f,
             maxHealth = 100f,
             sightRange = 60f,
+            speed = UnitPhysics.InfantrySpeed(25f),
+            loadKg = 25f,
             weapon = new WeaponStats
             {
                 name = "Автомат", range = 50f, damage = 25f, burstSize = 3,
@@ -120,7 +128,8 @@ namespace LineOfFire.Units
             costSupply = 90, buildTime = 10f,
             maxHealth = 100f,
             sightRange = 60f,
-            speed = 3.8f,
+            speed = UnitPhysics.InfantrySpeed(36f),
+            loadKg = 36f,
             weapon = new WeaponStats
             {
                 name = "Пулемёт", range = 70f, damage = 18f, burstSize = 8,
@@ -137,7 +146,8 @@ namespace LineOfFire.Units
             costSupply = 110, buildTime = 12f,
             maxHealth = 100f,
             sightRange = 55f,
-            speed = 4.2f,
+            speed = UnitPhysics.InfantrySpeed(32f),
+            loadKg = 32f,
             weapon = new WeaponStats
             {
                 name = "РПГ", range = 45f, damage = 60f, burstSize = 1,
@@ -157,7 +167,8 @@ namespace LineOfFire.Units
             isEngineer = true,
             maxHealth = 100f,
             sightRange = 55f,
-            speed = 5f,
+            speed = UnitPhysics.InfantrySpeed(30f),
+            loadKg = 30f,
             weapon = new WeaponStats
             {
                 name = "Карабин", range = 35f, damage = 18f, burstSize = 2,
@@ -174,7 +185,8 @@ namespace LineOfFire.Units
             isMedic = true,
             maxHealth = 100f,
             sightRange = 55f,
-            speed = 5f,
+            speed = UnitPhysics.InfantrySpeed(22f),
+            loadKg = 22f,
             weapon = new WeaponStats
             {
                 name = "Пистолет", range = 25f, damage = 15f, burstSize = 2,
@@ -198,6 +210,7 @@ namespace LineOfFire.Units
             sightRange = 55f,
             eyeHeight = 2.6f,
             speed = 6.5f,
+            massKg = 46000f, enginePowerKw = 920f, tracked = true,
             radius = 2.2f,
             height = 2.6f,
             weapon = new WeaponStats
@@ -221,6 +234,7 @@ namespace LineOfFire.Units
             sightRange = 50f,
             eyeHeight = 2.4f,
             speed = 9f,
+            massKg = 13600f, enginePowerKw = 191f, turnRadius = 13f,
             radius = 1.8f,
             height = 2.4f,
             weapon = new WeaponStats
@@ -243,6 +257,7 @@ namespace LineOfFire.Units
             sightRange = 40f,
             eyeHeight = 2.4f,
             speed = 8f,
+            massKg = 13200f, enginePowerKw = 176f, turnRadius = 11f,
             radius = 1.5f,
             height = 2.6f,
             weapon = NoWeapon
@@ -266,6 +281,7 @@ namespace LineOfFire.Units
             flightHeight = 22f,
             batterySeconds = 150f,
             speed = 14f,
+            massKg = 4f,
             radius = 0.6f,
             height = 0.5f,
             weapon = NoWeapon
@@ -287,6 +303,7 @@ namespace LineOfFire.Units
             flightHeight = 6f,
             batterySeconds = 90f,
             speed = 18f,
+            massKg = 1.2f,
             radius = 0.4f,
             height = 0.4f,
             weapon = new WeaponStats
@@ -312,6 +329,7 @@ namespace LineOfFire.Units
             sightRange = 45f,
             eyeHeight = 2.6f,
             speed = 7f,
+            massKg = 15000f, enginePowerKw = 176f, turnRadius = 12f,
             radius = 1.6f,
             height = 2.8f,
             ewRadius = 60f,

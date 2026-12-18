@@ -129,7 +129,7 @@ namespace LineOfFire.Units
 
             if (currentTarget != null)
             {
-                if (!self.IsMoving) FaceTowards(currentTarget.transform.position, dt);
+                if (!self.IsMoving && !self.IsSteering) FaceTowards(currentTarget.transform.position, dt);
                 UpdateFiring(dt);
             }
         }
@@ -424,7 +424,7 @@ namespace LineOfFire.Units
             dir.y = 0f;
             if (dir.sqrMagnitude < 0.01f) return;
             Quaternion look = Quaternion.LookRotation(dir);
-            float speed = self.Definition.isVehicle ? 90f : 360f;
+            float speed = self.HullTurnRate;
             transform.rotation = Quaternion.RotateTowards(transform.rotation, look, speed * dt);
         }
 

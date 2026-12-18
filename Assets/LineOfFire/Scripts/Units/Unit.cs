@@ -271,8 +271,34 @@ namespace LineOfFire.Units
         }
         public UnitCombat Combat => combat;
         public UnitBrain Brain => brain;
-        public bool IsMoving => AgentReady && agent.velocity.sqrMagnitude > 0.25f;
+        public bool IsMoving => AgentReady && (agent.velocity.sqrMagnitude > 0.25f || IsSteering);
         bool AgentReady => agent != null && agent.enabled && agent.isOnNavMesh;
+
+        // ---------- Физика движения ----------
+        VehicleDrive drive;
+        Vector3 gradePos;
+        float grade;
+
+        /// <summary>Уклон по ходу движения (подъём больше нуля), сглаженный.</summary>
+        public float Grade => grade;
+
+        /// <summary>Техника сама рулит к точке приказа — корпус крутить нельзя.</summary>
+        public bool IsSteering => drive != null && drive.Steering;
+
+        /// <summary>Скорость разворота корпуса на месте, °/с.</summary>
+        public float HullTurnRate => definition.isVehicle
+            ? (definition.tracked ? UnitPhysics.PivotRate(definition) : 20f)
+            : UnitPhysics.InfantryTurnRate(definition.loadKg);
+
+        void UpdateGrade()
+        {
+            Vector3 p = transform.position;
+            Vector3 d = p - gradePos;
+            float h = Mathf.Sqrt(d.x * d.x + d.z * d.z);
+            if (h < 0.5f) return;
+            grade = Mathf.Lerp(grade, Mathf.Clamp(d.y / h, -1f, 1f), 0.5f);
+            gradePos = p;
+        }
 
         /// <summary>Последний, кто по нам стрелял, и когда.</summary>
         public Unit LastAttacker { get; private set; }
@@ -336,8 +362,9 @@ namespace LineOfFire.Units
             agent.radius = def.radius;
             agent.height = def.height;
             agent.speed = def.speed;
-            agent.acceleration = def.isVehicle ? 6f : 20f;
-            agent.angularSpeed = def.isVehicle ? 120f : 720f;
+            // Разгон и поворот — от массы (см. UnitPhysics); технику ведёт VehicleDrive.
+            agent.acceleration = UnitPhysics.InfantryAcceleration(def.loadKg);
+            agent.angularSpeed = UnitPhysics.InfantryTurnRate(def.loadKg);
             agent.stoppingDistance = 0.2f;
             // Один приоритет у всех: техника объезжает пехоту, а не расталкивает её
             // (с более высоким приоритетом машина «не замечала» бойцов и тащила их перед собой).
@@ -352,6 +379,13 @@ namespace LineOfFire.Units
                 agent.stoppingDistance = 1f;
             }
             Battery = def.batterySeconds;
+            if (def.isVehicle && !def.isDrone)
+            {
+                drive = GetComponent<VehicleDrive>();
+                if (drive == null) drive = gameObject.AddComponent<VehicleDrive>();
+                drive.Setup(this, agent, def);
+            }
+            gradePos = transform.position;
 
             combat = GetComponent<UnitCombat>();
             if (combat == null) combat = gameObject.AddComponent<UnitCombat>();
@@ -455,6 +489,7 @@ namespace LineOfFire.Units
             if (Suppression > 0f && Time.time - lastSuppressedTime > SuppressionDecayDelay)
                 Suppression = Mathf.Max(0f, Suppression - SuppressionDecayPerSecond * dt);
 
+            UpdateGrade();
             if (agent.enabled) agent.speed = definition.speed * SpeedFactor;
             UpdatePose();
         }
@@ -475,7 +510,8 @@ namespace LineOfFire.Units
                 // Ползком медленно, пригнувшись — чуть медленнее.
                 if (Stance == Stance.Prone) f = Mathf.Min(f, 0.3f);
                 else if (Stance == Stance.Crouch) f *= 0.8f;
-                return f;
+                // В гору с грузом — тяжелее.
+                return f * UnitPhysics.InfantrySlopeFactor(grade, definition.loadKg);
             }
         }
 
