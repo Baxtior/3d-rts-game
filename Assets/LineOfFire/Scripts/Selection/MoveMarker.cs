@@ -10,14 +10,14 @@ namespace LineOfFire.Selection
         float age;
         Vector3 startScale;
 
-        public static void Spawn(Vector3 position)
+        public static void Spawn(Vector3 position, Color color)
         {
             GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             go.name = "MoveMarker";
-            Destroy(go.GetComponent<Collider>());
+            DestroyImmediate(go.GetComponent<Collider>());
             go.transform.position = position + Vector3.up * 0.05f;
             go.transform.localScale = new Vector3(2.5f, 0.02f, 2.5f);
-            go.GetComponent<Renderer>().sharedMaterial = Materials.Get(new Color(0.3f, 1f, 0.4f));
+            go.GetComponent<Renderer>().sharedMaterial = Materials.Get(color);
             go.AddComponent<MoveMarker>();
         }
 

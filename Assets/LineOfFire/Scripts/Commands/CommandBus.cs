@@ -22,6 +22,21 @@ namespace LineOfFire.Commands
         }
     }
 
+    /// <summary>Приказ "атаковать цель": юниты сближаются, пока не смогут стрелять.</summary>
+    public readonly struct AttackCommand
+    {
+        public readonly int PlayerId;
+        public readonly int[] UnitIds;
+        public readonly int TargetId;
+
+        public AttackCommand(int playerId, int[] unitIds, int targetId)
+        {
+            PlayerId = playerId;
+            UnitIds = unitIds;
+            TargetId = targetId;
+        }
+    }
+
     /// <summary>
     /// Все приказы игрока и ИИ проходят через эту шину.
     /// Сейчас приказ выполняется сразу. Для игры по локальной сети (недели 12–13)
@@ -34,16 +49,34 @@ namespace LineOfFire.Commands
 
         public static void Issue(MoveCommand command) => Execute(command);
 
+        public static void Issue(AttackCommand command) => Execute(command);
+
+        /// <summary>
+        /// Свои живые юниты из списка Id. Чужими юнитами командовать нельзя — проверка здесь,
+        /// а не в интерфейсе, чтобы она работала и для приказов, пришедших по сети.
+        /// </summary>
+        static List<Unit> ResolveOwnUnits(int playerId, int[] ids)
+        {
+            var units = new List<Unit>(ids.Length);
+            foreach (int id in ids)
+                if (Unit.TryGet(id, out Unit u) && u.IsAlive && u.OwnerId == playerId) units.Add(u);
+            return units;
+        }
+
+        static void Execute(AttackCommand command)
+        {
+            if (!Unit.TryGet(command.TargetId, out Unit target) || !target.IsAlive) return;
+            if (target.OwnerId == command.PlayerId) return;
+            foreach (var u in ResolveOwnUnits(command.PlayerId, command.UnitIds))
+                u.Combat.OrderAttack(target);
+        }
+
         static void Execute(MoveCommand command)
         {
-            var units = new List<Unit>(command.UnitIds.Length);
-            foreach (int id in command.UnitIds)
-            {
-                // Чужими юнитами командовать нельзя — проверка здесь, а не в интерфейсе,
-                // чтобы она работала и для приказов, пришедших по сети.
-                if (Unit.TryGet(id, out Unit u) && u.OwnerId == command.PlayerId) units.Add(u);
-            }
+            var units = ResolveOwnUnits(command.PlayerId, command.UnitIds);
             if (units.Count == 0) return;
+            // Приказ двигаться отменяет приказ атаки. Огонь по целям в пути юниты ведут сами.
+            foreach (var u in units) u.Combat.ClearOrders();
 
             // Строй смотрит от центра группы в сторону цели.
             Vector3 centroid = Vector3.zero;

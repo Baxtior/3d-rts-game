@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using LineOfFire.Commands;
 using LineOfFire.Core;
 using LineOfFire.Units;
+using LineOfFire.Visibility;
 using UnityEngine;
 
 namespace LineOfFire.Selection
@@ -84,10 +85,7 @@ namespace LineOfFire.Selection
 
         void ClickSelect(Vector2 screenPos, bool additive)
         {
-            Unit hitUnit = null;
-            Ray ray = cam.ScreenPointToRay(screenPos);
-            if (Physics.Raycast(ray, out RaycastHit hit, 2000f))
-                hitUnit = hit.collider.GetComponentInParent<Unit>();
+            Unit hitUnit = UnitUnderCursor(screenPos);
 
             if (!additive) ClearSelection();
 
@@ -137,12 +135,30 @@ namespace LineOfFire.Selection
         void HandleRightMouse()
         {
             if (!GameInput.RightPressed || selected.Count == 0) return;
-            if (!TryGetGroundPoint(GameInput.MousePosition, out Vector3 point)) return;
 
             var ids = new int[selected.Count];
             for (int i = 0; i < selected.Count; i++) ids[i] = selected[i].Id;
+
+            // ПКМ по видимому врагу — атака.
+            Unit enemy = UnitUnderCursor(GameInput.MousePosition);
+            if (enemy != null && enemy.OwnerId != localPlayerId && VisibilitySystem.IsVisibleTo(localPlayerId, enemy))
+            {
+                CommandBus.Issue(new AttackCommand(localPlayerId, ids, enemy.Id));
+                MoveMarker.Spawn(enemy.transform.position, new Color(1f, 0.3f, 0.25f));
+                return;
+            }
+
+            if (!TryGetGroundPoint(GameInput.MousePosition, out Vector3 point)) return;
             CommandBus.Issue(new MoveCommand(localPlayerId, ids, point));
-            MoveMarker.Spawn(point);
+            MoveMarker.Spawn(point, new Color(0.3f, 1f, 0.4f));
+        }
+
+        Unit UnitUnderCursor(Vector2 screenPos)
+        {
+            Ray ray = cam.ScreenPointToRay(screenPos);
+            if (Physics.Raycast(ray, out RaycastHit hit, 2000f))
+                return hit.collider.GetComponentInParent<Unit>();
+            return null;
         }
 
         /// <summary>Точка на земле под курсором. Юниты лучом пропускаются.</summary>

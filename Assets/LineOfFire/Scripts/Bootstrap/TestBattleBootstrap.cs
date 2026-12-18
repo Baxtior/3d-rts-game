@@ -1,8 +1,11 @@
 using LineOfFire.CameraControl;
+using LineOfFire.Combat;
 using LineOfFire.Commands;
 using LineOfFire.Core;
 using LineOfFire.Selection;
+using LineOfFire.UI;
 using LineOfFire.Units;
+using LineOfFire.Visibility;
 using Unity.AI.Navigation;
 using UnityEngine;
 using UnityEngine.AI;
@@ -10,9 +13,12 @@ using UnityEngine.AI;
 namespace LineOfFire.Bootstrap
 {
     /// <summary>
-    /// Собирает тестовую карту из примитивов прямо при запуске: земля, посёлок, лесополоса,
-    /// навигационная сетка, два отделения и БТР игрока, отделение противника, камера.
+    /// Собирает тестовый бой из примитивов прямо при запуске: земля, посёлок, укрытия,
+    /// навигационная сетка, войска обеих сторон, камера, туман войны и интерфейс.
     /// Так прототип не зависит от ассетов — потом заменим примитивы на модели.
+    ///
+    /// Сценарий: «Монолит» (красные) держит оборону за мешками с песком на южной окраине посёлка.
+    /// Игрок («Эгида», синие) наступает с юга через поле, лесополосу и низкие стенки.
     /// </summary>
     public class TestBattleBootstrap : MonoBehaviour
     {
@@ -24,6 +30,7 @@ namespace LineOfFire.Bootstrap
         static readonly Color HouseColor = new Color(0.62f, 0.58f, 0.52f);
         static readonly Color TreeColor = new Color(0.18f, 0.32f, 0.16f);
         static readonly Color RockColor = new Color(0.45f, 0.45f, 0.45f);
+        static readonly Color SandbagColor = new Color(0.66f, 0.6f, 0.42f);
         static readonly Color PlayerColor = new Color(0.25f, 0.45f, 0.85f);
         static readonly Color EnemyColor = new Color(0.8f, 0.25f, 0.2f);
         static readonly Color SelectionColor = new Color(0.3f, 1f, 0.4f);
@@ -32,22 +39,43 @@ namespace LineOfFire.Bootstrap
 
         void Awake()
         {
+            SimRandom.Reset(SimRandom.DefaultSeed);
             environment = new GameObject("Environment").transform;
 
             GameObject ground = BuildGround();
             BuildVillage(new Vector3(0f, 0f, 20f));
+            BuildEnemyDefenseLine(-6f);
             BuildTreeLine(new Vector3(-60f, 0f, -40f), new Vector3(70f, 0f, -55f), 26);
-            BuildRocks();
+            BuildMidfieldCover();
             BakeNavMesh(ground);
 
-            SpawnSquad("Стрелок", Faction.Aegis, PlayerId, PlayerColor, new Vector3(-20f, 0f, -120f), 8);
-            SpawnSquad("Пулемётчик", Faction.Aegis, PlayerId, PlayerColor, new Vector3(20f, 0f, -120f), 4);
-            SpawnVehicle("БТР", Faction.Aegis, PlayerId, PlayerColor, new Vector3(0f, 0f, -140f));
-            SpawnSquad("Мотострелок", Faction.Monolith, EnemyId, EnemyColor, new Vector3(0f, 0f, 120f), 8);
+            // Игрок
+            SpawnGroup(UnitCatalog.Rifleman, Faction.Aegis, PlayerId, PlayerColor, new Vector3(-20f, 0f, -120f), 8);
+            SpawnGroup(UnitCatalog.MachineGunner, Faction.Aegis, PlayerId, PlayerColor, new Vector3(20f, 0f, -120f), 4);
+            SpawnGroup(UnitCatalog.Apc, Faction.Aegis, PlayerId, PlayerColor, new Vector3(0f, 0f, -140f), 1);
+
+            // Противник: в обороне за мешками
+            SpawnGroup(Renamed(UnitCatalog.Rifleman, "Мотострелок"), Faction.Monolith, EnemyId, EnemyColor,
+                new Vector3(0f, 0f, -3.8f), 8);
+            SpawnGroup(UnitCatalog.MachineGunner, Faction.Monolith, EnemyId, EnemyColor, new Vector3(-16f, 0f, -4.5f), 1);
+            SpawnGroup(UnitCatalog.MachineGunner, Faction.Monolith, EnemyId, EnemyColor, new Vector3(16f, 0f, -4.5f), 1);
 
             Camera cam = SetupCamera(new Vector3(0f, 0f, -110f));
-            new GameObject("SelectionManager").AddComponent<SelectionManager>().Init(cam, PlayerId);
+
+            var systems = new GameObject("BattleSystems");
+            systems.AddComponent<VisibilitySystem>().Init(PlayerId);
+            systems.AddComponent<SelectionManager>().Init(cam, PlayerId);
+            systems.AddComponent<HealthBars>().Init(cam, PlayerId);
+            systems.AddComponent<BattleHud>().Init(PlayerId);
+            new GameObject("FogOfWar").AddComponent<FogOfWarOverlay>().Init(PlayerId, MapHalfSize);
+
             EnsureLight();
+        }
+
+        static UnitDefinition Renamed(UnitDefinition def, string name)
+        {
+            def.displayName = name;
+            return def;
         }
 
         // ---------- Карта ----------
@@ -75,7 +103,17 @@ namespace LineOfFire.Bootstrap
             for (int i = 0; i < offsets.Length; i++)
             {
                 float w = 8f + (i % 3) * 2f, d = 10f, h = 5f + (i % 2) * 3f;
-                Box($"House_{i + 1}", center + offsets[i], new Vector3(w, h, d), HouseColor);
+                Box($"House_{i + 1}", center + offsets[i], new Vector3(w, h, d), HouseColor, CoverType.Heavy);
+            }
+        }
+
+        void BuildEnemyDefenseLine(float z)
+        {
+            // Мешки с песком: высота 1.1 м — обзор не закрывают, но дают тяжёлое укрытие.
+            for (int i = 0; i < 6; i++)
+            {
+                float x = -25f + i * 10f;
+                Box($"Sandbags_{i + 1}", new Vector3(x, 0f, z), new Vector3(7f, 1.1f, 1.2f), SandbagColor, CoverType.Heavy);
             }
         }
 
@@ -92,17 +130,24 @@ namespace LineOfFire.Bootstrap
                 tree.transform.position = p + Vector3.up * 4f;
                 tree.transform.localScale = new Vector3(1.6f, 4f, 1.6f);
                 Paint(tree, TreeColor);
+                tree.AddComponent<CoverObject>().SetType(CoverType.Light);
             }
         }
 
-        void BuildRocks()
+        void BuildMidfieldCover()
         {
-            Box("Rock_1", new Vector3(-80f, 0f, 60f), new Vector3(12f, 3f, 8f), RockColor);
-            Box("Rock_2", new Vector3(90f, 0f, 40f), new Vector3(10f, 4f, 14f), RockColor);
-            Box("Wall_1", new Vector3(60f, 0f, -90f), new Vector3(20f, 1.2f, 0.6f), RockColor);
+            // Низкие стенки на подходе к посёлку: укрытие для наступающих.
+            Box("LowWall_1", new Vector3(-40f, 0f, -25f), new Vector3(10f, 1.2f, 0.6f), RockColor, CoverType.Heavy);
+            Box("LowWall_2", new Vector3(35f, 0f, -30f), new Vector3(10f, 1.2f, 0.6f), RockColor, CoverType.Heavy);
+            Box("LowWall_3", new Vector3(0f, 0f, -35f), new Vector3(8f, 1.2f, 0.6f), RockColor, CoverType.Heavy);
+            Box("Wall_Start", new Vector3(60f, 0f, -90f), new Vector3(20f, 1.2f, 0.6f), RockColor, CoverType.Heavy);
+
+            // Высокие камни по флангам: закрывают обзор.
+            Box("Rock_1", new Vector3(-80f, 0f, -10f), new Vector3(12f, 3f, 8f), RockColor, CoverType.Heavy);
+            Box("Rock_2", new Vector3(85f, 0f, 5f), new Vector3(10f, 4f, 14f), RockColor, CoverType.Heavy);
         }
 
-        GameObject Box(string name, Vector3 basePosition, Vector3 size, Color color)
+        GameObject Box(string name, Vector3 basePosition, Vector3 size, Color color, CoverType cover)
         {
             GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = name;
@@ -110,13 +155,14 @@ namespace LineOfFire.Bootstrap
             go.transform.position = basePosition + Vector3.up * (size.y / 2f);
             go.transform.localScale = size;
             Paint(go, color);
+            go.AddComponent<CoverObject>().SetType(cover);
             return go;
         }
 
         void BakeNavMesh(GameObject ground)
         {
-            // Сетка строится по всей геометрии сцены. Юниты создаются ПОСЛЕ этого,
-            // чтобы они сами не попали в сетку как препятствия.
+            // Сетка строится по всей геометрии сцены. Юниты и туман создаются ПОСЛЕ этого,
+            // чтобы не попасть в сетку как препятствия.
             NavMeshSurface surface = ground.AddComponent<NavMeshSurface>();
             surface.collectObjects = CollectObjects.All;
             surface.BuildNavMesh();
@@ -124,74 +170,71 @@ namespace LineOfFire.Bootstrap
 
         // ---------- Юниты ----------
 
-        void SpawnSquad(string unitName, Faction faction, int owner, Color color, Vector3 center, int count)
+        void SpawnGroup(UnitDefinition def, Faction faction, int owner, Color color, Vector3 center, int count)
         {
-            var facing = owner == PlayerId ? Vector3.forward : Vector3.back;
-            var slots = Formation.Box(center, facing, count, 2.2f);
-            foreach (Vector3 p in slots)
-                CreateUnit(unitName, faction, owner, color, p, isVehicle: false);
+            Vector3 facing = owner == PlayerId ? Vector3.forward : Vector3.back;
+            float spacing = def.isVehicle ? 6f : 2.2f;
+            foreach (Vector3 p in Formation.Box(center, facing, count, spacing))
+                CreateUnit(def, faction, owner, color, p, facing);
         }
 
-        void SpawnVehicle(string unitName, Faction faction, int owner, Color color, Vector3 position)
-        {
-            CreateUnit(unitName, faction, owner, color, position, isVehicle: true);
-        }
-
-        Unit CreateUnit(string unitName, Faction faction, int owner, Color color, Vector3 position, bool isVehicle)
+        Unit CreateUnit(UnitDefinition def, Faction faction, int owner, Color color, Vector3 position, Vector3 facing)
         {
             // Корневой объект без масштаба: у NavMeshAgent размеры задаются явно.
-            var root = new GameObject($"{unitName}_{owner}");
+            var root = new GameObject($"{def.displayName}_{owner}");
             root.transform.position = position;
-            root.transform.rotation = Quaternion.LookRotation(owner == PlayerId ? Vector3.forward : Vector3.back);
+            root.transform.rotation = Quaternion.LookRotation(facing);
 
             // Визуальная заглушка
-            GameObject body = GameObject.CreatePrimitive(isVehicle ? PrimitiveType.Cube : PrimitiveType.Capsule);
+            GameObject body = GameObject.CreatePrimitive(def.isVehicle ? PrimitiveType.Cube : PrimitiveType.Capsule);
             body.name = "Body";
-            Destroy(body.GetComponent<Collider>());
+            DestroyImmediate(body.GetComponent<Collider>());
             body.transform.SetParent(root.transform, false);
-            if (isVehicle)
+            if (def.isVehicle)
             {
                 body.transform.localScale = new Vector3(2.6f, 2.2f, 6.5f);
                 body.transform.localPosition = new Vector3(0f, 1.1f, 0f);
             }
             else
             {
-                body.transform.localScale = new Vector3(0.6f, 0.9f, 0.6f); // рост 1.8 м
-                body.transform.localPosition = new Vector3(0f, 0.9f, 0f);
+                body.transform.localScale = new Vector3(0.6f, def.height / 2f, 0.6f);
+                body.transform.localPosition = new Vector3(0f, def.height / 2f, 0f);
             }
             Paint(body, color);
 
+            // Пулемётчиков отличаем тёмным "стволом".
+            if (!def.isVehicle && def.weapon.burstSize >= 6)
+            {
+                GameObject gun = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                gun.name = "MG";
+                DestroyImmediate(gun.GetComponent<Collider>());
+                gun.transform.SetParent(root.transform, false);
+                gun.transform.localScale = new Vector3(0.15f, 0.15f, 1.1f);
+                gun.transform.localPosition = new Vector3(0.3f, 1.2f, 0.4f);
+                Paint(gun, new Color(0.1f, 0.1f, 0.1f));
+            }
+
             // Коллайдер для клика мышью
             var col = root.AddComponent<CapsuleCollider>();
-            col.radius = isVehicle ? 2f : 0.45f;
-            col.height = isVehicle ? 2.4f : 1.8f;
+            col.radius = def.isVehicle ? 2f : 0.45f;
+            col.height = def.isVehicle ? 2.4f : def.height;
             col.center = new Vector3(0f, col.height / 2f, 0f);
 
             // Кольцо выделения
             GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             ring.name = "SelectionRing";
-            Destroy(ring.GetComponent<Collider>());
+            DestroyImmediate(ring.GetComponent<Collider>());
             ring.transform.SetParent(root.transform, false);
-            float ringSize = isVehicle ? 7f : 1.3f;
+            float ringSize = def.isVehicle ? 7f : 1.3f;
             ring.transform.localScale = new Vector3(ringSize, 0.02f, ringSize);
             ring.transform.localPosition = new Vector3(0f, 0.03f, 0f);
             Paint(ring, SelectionColor);
 
-            // Навигация (RequireComponent у Unit добавит NavMeshAgent сам)
+            // RequireComponent у Unit добавит NavMeshAgent сам.
             Unit unit = root.AddComponent<Unit>();
-            NavMeshAgent agent = unit.Agent;
-            agent.radius = isVehicle ? 1.8f : 0.4f;
-            agent.height = isVehicle ? 2.4f : 1.8f;
-            agent.speed = isVehicle ? 9f : 4.5f;
-            agent.acceleration = isVehicle ? 6f : 20f;
-            agent.angularSpeed = isVehicle ? 120f : 720f;
-            agent.stoppingDistance = 0.2f;
-            agent.autoBraking = true;
-            agent.avoidancePriority = isVehicle ? 30 : 50;
+            unit.Configure(def, faction, owner, ring);
             if (NavMesh.SamplePosition(position, out NavMeshHit hit, 5f, NavMesh.AllAreas))
-                agent.Warp(hit.position);
-
-            unit.Configure(unitName, faction, owner, ring);
+                unit.Agent.Warp(hit.position);
             return unit;
         }
 
