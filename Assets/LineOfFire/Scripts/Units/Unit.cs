@@ -39,6 +39,9 @@ namespace LineOfFire.Units
         /// <summary>Урон в секунду заглушённому дрону: без связи он теряет управление и падает.</summary>
         const float JamDamagePerSecond = 20f;
         const float JamTickInterval = 0.25f;
+        const float CrushTickInterval = 0.1f;
+        /// <summary>Медленнее этого техника не давит: бойца просто отодвигает.</summary>
+        const float CrushMinSpeed = 1.2f;
 
         static int nextId = 1;
 
@@ -166,6 +169,63 @@ namespace LineOfFire.Units
             if (!IsDrone || IsDead) return;
             if (!IsJammed) Stop(); // связь потеряна — дрон зависает на месте
             jammedUntil = Mathf.Max(jammedUntil, Time.time + duration);
+        }
+
+        // ---------- Наезд техники на пехоту ----------
+
+        float crushTimer;
+        float crushGraceUntil = -100f;
+
+        /// <summary>
+        /// Техника на ходу давит вражескую пехоту под корпусом: кто под центром — погибает,
+        /// кого задело краем — ранен, раненого — насмерть. Свою пехоту техника объезжает.
+        /// </summary>
+        void UpdateCrush(float dt)
+        {
+            // Таранит по приказу — врагов не объезжает (свои всё равно уступают дорогу).
+            if (agent.enabled) agent.avoidancePriority = combat != null && combat.IsRamming ? 40 : 50;
+
+            crushTimer -= dt;
+            if (crushTimer > 0f) return;
+            crushTimer = CrushTickInterval;
+            if (!AgentReady || agent.velocity.magnitude < CrushMinSpeed) return;
+
+            float halfWidth = definition.radius * 0.75f;
+            float halfLength = definition.radius * 1.6f;
+            const float edge = 0.35f; // плюс полкорпуса бойца
+            Vector3 pos = transform.position;
+            float reach = halfLength + edge;
+            for (int i = all.Count - 1; i >= 0; i--)
+            {
+                Unit u = all[i];
+                if (!u.IsInfantry || u.IsDead || u.IsInside || !IsEnemyOf(u)) continue;
+                Vector3 d = u.transform.position - pos;
+                if (d.x * d.x + d.z * d.z > reach * reach) continue;
+                Vector3 local = transform.InverseTransformDirection(d);
+                if (Mathf.Abs(local.x) > halfWidth + edge || Mathf.Abs(local.z) > halfLength + edge) continue;
+                bool underCenter = Mathf.Abs(local.x) <= halfWidth * 0.55f;
+                u.CrushedBy(this, underCenter);
+            }
+        }
+
+        /// <summary>Бойца переехала техника.</summary>
+        public void CrushedBy(Unit vehicle, bool underCenter)
+        {
+            if (IsDead || !IsInfantry) return;
+            // Только что задело краем — пока машина проезжает мимо, повторно не считаем.
+            if (!underCenter && Time.time < crushGraceUntil) return;
+            LastAttacker = vehicle;
+            LastAttackedTime = Time.time;
+            float before = Health;
+            Health = 0f;
+            Damaged?.Invoke(before, vehicle);
+            if (underCenter || IsWounded || hasBeenWounded)
+            {
+                Die();
+                return;
+            }
+            crushGraceUntil = Time.time + 1.5f;
+            BecomeWounded();
         }
 
         /// <summary>FPV-дрон взорвался на цели.</summary>
@@ -358,6 +418,7 @@ namespace LineOfFire.Units
                 if (IsDead) return;
             }
             if (definition.ewRadius > 0f) UpdateEw(dt);
+            if (definition.isVehicle) UpdateCrush(dt);
 
             if (Suppression > 0f && Time.time - lastSuppressedTime > SuppressionDecayDelay)
                 Suppression = Mathf.Max(0f, Suppression - SuppressionDecayPerSecond * dt);

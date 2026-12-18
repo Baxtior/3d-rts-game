@@ -224,8 +224,10 @@ namespace LineOfFire.Selection
             Unit enemy = clicked;
             if (enemy != null && enemy.IsAlive && enemy.OwnerId != localPlayerId && VisibilitySystem.IsVisibleTo(localPlayerId, enemy))
             {
-                CommandBus.Issue(new AttackCommand(localPlayerId, ids, enemy.Id));
-                MoveMarker.Spawn(enemy.transform.position, new Color(1f, 0.3f, 0.25f));
+                // Ctrl + ПКМ по вражескому бойцу: техника не стреляет издали, а давит его.
+                bool ram = GameInput.CtrlHeld && enemy.IsInfantry;
+                CommandBus.Issue(new AttackCommand(localPlayerId, ids, enemy.Id, ram));
+                MoveMarker.Spawn(enemy.transform.position, ram ? new Color(1f, 0.55f, 0.1f) : new Color(1f, 0.3f, 0.25f));
                 return;
             }
 

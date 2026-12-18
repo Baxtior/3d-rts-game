@@ -33,12 +33,15 @@ namespace LineOfFire.Commands
         public readonly int PlayerId;
         public readonly int[] UnitIds;
         public readonly int TargetId;
+        /// <summary>Технике: не стрелять с дистанции, а наехать на цель (давить пехоту).</summary>
+        public readonly bool Ram;
 
-        public AttackCommand(int playerId, int[] unitIds, int targetId)
+        public AttackCommand(int playerId, int[] unitIds, int targetId, bool ram = false)
         {
             PlayerId = playerId;
             UnitIds = unitIds;
             TargetId = targetId;
+            Ram = ram;
         }
     }
 
@@ -347,7 +350,8 @@ namespace LineOfFire.Commands
             {
                 if (u.IsStructure || u.Brain == null) continue;
                 u.Brain.OnAttackOrder();
-                u.Combat.OrderAttack(target);
+                if (command.Ram && u.Definition.isVehicle && target.IsInfantry) u.Combat.OrderRam(target);
+                else u.Combat.OrderAttack(target);
             }
         }
 

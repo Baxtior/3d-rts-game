@@ -26,7 +26,7 @@ namespace LineOfFire.Network
         }
 
         public static void Send(MoveCommand c) => Send(Kind.Move, w => { WriteIds(w, c.UnitIds); WriteVector(w, c.Target); });
-        public static void Send(AttackCommand c) => Send(Kind.Attack, w => { WriteIds(w, c.UnitIds); w.Write(c.TargetId); });
+        public static void Send(AttackCommand c) => Send(Kind.Attack, w => { WriteIds(w, c.UnitIds); w.Write(c.TargetId); w.Write(c.Ram); });
         public static void Send(EnterCommand c) => Send(Kind.Enter, w => { WriteIds(w, c.UnitIds); w.Write(c.ContainerId); });
         public static void Send(UnloadCommand c) => Send(Kind.Unload, w => WriteIds(w, c.UnitIds));
         public static void Send(BuildCommand c) => Send(Kind.Build, w => { w.Write(c.Key); WriteVector(w, c.Position); w.Write(c.Yaw); });
@@ -66,8 +66,12 @@ namespace LineOfFire.Network
                     CommandBus.Issue(new MoveCommand(playerId, ReadIds(r), ReadVector(r)));
                     break;
                 case Kind.Attack:
-                    CommandBus.Issue(new AttackCommand(playerId, ReadIds(r), r.ReadInt32()));
+                {
+                    int[] ids = ReadIds(r);
+                    int target = r.ReadInt32();
+                    CommandBus.Issue(new AttackCommand(playerId, ids, target, r.ReadBoolean()));
                     break;
+                }
                 case Kind.Enter:
                     CommandBus.Issue(new EnterCommand(playerId, ReadIds(r), r.ReadInt32()));
                     break;

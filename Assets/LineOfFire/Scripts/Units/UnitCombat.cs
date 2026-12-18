@@ -30,6 +30,7 @@ namespace LineOfFire.Units
         float shotTimer;
         float retargetTimer;
         float repathTimer;
+        bool ramming;
         bool chasing;
 
         LineRenderer tracer;
@@ -65,11 +66,22 @@ namespace LineOfFire.Units
             retargetTimer = 0f;
         }
 
+        /// <summary>Приказ технике: наехать на вражеского бойца (стрелять при этом не перестаёт).</summary>
+        public void OrderRam(Unit target)
+        {
+            OrderAttack(target);
+            ramming = true;
+        }
+
+        /// <summary>Техника едет давить цель.</summary>
+        public bool IsRamming => ramming && forcedTarget != null;
+
         /// <summary>Сбросить приказ атаки (например, при приказе двигаться).</summary>
         public void ClearOrders()
         {
             forcedTarget = null;
             chasing = false;
+            ramming = false;
         }
 
         /// <summary>Юнит сейчас сам сближается с целью приказа атаки.</summary>
@@ -90,6 +102,7 @@ namespace LineOfFire.Units
             if (forcedTarget != null && !forcedTarget.IsTargetable)
             {
                 forcedTarget = null;
+                ramming = false;
                 if (chasing)
                 {
                     chasing = false;
@@ -197,6 +210,17 @@ namespace LineOfFire.Units
 
         void UpdateAttackOrder(float dt)
         {
+            if (ramming)
+            {
+                // Таран: едем прямо на цель, даже если уже можем стрелять.
+                repathTimer -= dt;
+                if (repathTimer <= 0f)
+                {
+                    repathTimer = 0.3f;
+                    if (self.MoveTo(forcedTarget.transform.position)) chasing = true;
+                }
+                return;
+            }
             if (currentTarget == forcedTarget)
             {
                 // В зоне поражения и видим цель — останавливаемся и стреляем.
