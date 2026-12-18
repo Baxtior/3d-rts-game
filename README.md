@@ -48,7 +48,7 @@
    ```bash
    cd путь/к/LineOfFire
    git init -b main
-   git remote add origin https://github.com/Baxtior/line-of-fire-rts.git
+   git remote add origin https://github.com/Baxtior/3d-rts-game.git
    git fetch origin
    git checkout -f -B main origin/main
    ```
