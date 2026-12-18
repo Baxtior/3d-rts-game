@@ -13,6 +13,7 @@ namespace LineOfFire.Economy
 
         void Update()
         {
+            if (!global::LineOfFire.Network.NetSession.IsSimulating) return;
             timer -= Time.deltaTime;
             if (timer > 0f) return;
             timer = TickInterval;

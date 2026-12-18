@@ -75,6 +75,8 @@ namespace LineOfFire.Units
         {
             float dt = Time.deltaTime;
             UpdateTracer(dt);
+            // На клиенте сетевой игры стреляет хост, а трассеры приходят сообщениями (ShowNetShot).
+            if (!global::LineOfFire.Network.NetSession.IsSimulating) return;
             if (!self.CanShoot)
             {
                 currentTarget = null;
@@ -208,6 +210,7 @@ namespace LineOfFire.Units
                 to += side * (SimRandom.Value() * 3f - 1.5f) + Vector3.up * (SimRandom.Value() * 1.5f - 0.5f);
             }
             ShowTracer(from, to);
+            Fired?.Invoke(self, from, to);
 
             ApplySuppression(target);
 
@@ -284,6 +287,15 @@ namespace LineOfFire.Units
             tracer.sharedMaterial = Materials.Get(weapon.tracerColor);
             tracer.enabled = false;
         }
+
+        /// <summary>Выстрел (стрелок, откуда, куда) — хост пересылает его клиенту для трассера.</summary>
+        public static event System.Action<Unit, Vector3, Vector3> Fired;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => Fired = null;
+
+        /// <summary>Клиент: показать выстрел, присланный хостом.</summary>
+        public void ShowNetShot(Vector3 from, Vector3 to) => ShowTracer(from, to);
 
         void ShowTracer(Vector3 from, Vector3 to)
         {

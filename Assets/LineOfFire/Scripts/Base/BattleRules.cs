@@ -47,6 +47,7 @@ namespace LineOfFire.Base
 
         void Update()
         {
+            if (!global::LineOfFire.Network.NetSession.IsSimulating) return;
             if (IsOver || players.Count < 2) return;
 
             // 1. Потеря штаба. Недостроенный штаб тоже считается.
@@ -79,6 +80,14 @@ namespace LineOfFire.Base
                     return;
                 }
             }
+        }
+
+        /// <summary>Клиент сетевой игры: итог боя и таймеры удержания приходят от хоста.</summary>
+        public static void ApplyNetState(int winnerId, string reason, int playerId, float dominationSeconds)
+        {
+            WinnerId = winnerId;
+            Reason = string.IsNullOrEmpty(reason) ? null : reason;
+            if (instance != null) instance.domination[playerId] = dominationSeconds;
         }
 
         static bool HasHeadquarters(int playerId)

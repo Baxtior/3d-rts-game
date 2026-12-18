@@ -38,6 +38,12 @@ namespace LineOfFire.Units
         const float WoundChance = 0.75f;
 
         static int nextId = 1;
+
+        /// <summary>
+        /// Сетевая игра: клиент создаёт юнит с тем же Id, что у хоста, чтобы приказы ссылались на одни и те же юниты.
+        /// Задаётся перед созданием юнита и сбрасывается в Awake.
+        /// </summary>
+        public static int ForcedNextId;
         static readonly List<Unit> all = new List<Unit>();
         static readonly Dictionary<int, Unit> byId = new Dictionary<int, Unit>();
 
@@ -48,14 +54,19 @@ namespace LineOfFire.Units
         /// <summary>Вызывается при гибели любого юнита (для счёта, звука, ИИ).</summary>
         public static event Action<Unit> Died;
 
+        /// <summary>Вызывается, когда новый юнит или постройка настроены (для сетевой игры).</summary>
+        public static event Action<Unit> Spawned;
+
         // Сброс статики, если в Unity выключена перезагрузка домена (Enter Play Mode Options).
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
             nextId = 1;
+            ForcedNextId = 0;
             all.Clear();
             byId.Clear();
             Died = null;
+            Spawned = null;
         }
 
         [SerializeField] UnitDefinition definition = new UnitDefinition();
@@ -168,6 +179,9 @@ namespace LineOfFire.Units
                 obstacle.carving = true;
             }
 
+            // Клиент сетевой игры юнитами не управляет: позиции приходят от хоста.
+            if (!global::LineOfFire.Network.NetSession.IsSimulating) agent.enabled = false;
+
             agent.radius = def.radius;
             agent.height = def.height;
             agent.speed = def.speed;
@@ -207,12 +221,22 @@ namespace LineOfFire.Units
             // Только меши: трассеры (LineRenderer) управляются стрельбой сами.
             renderers = GetComponentsInChildren<MeshRenderer>(true);
             if (selectionMarker != null) selectionMarker.SetActive(IsSelected);
+            Spawned?.Invoke(this);
         }
 
         void Awake()
         {
             agent = GetComponent<NavMeshAgent>();
-            Id = nextId++;
+            if (ForcedNextId > 0)
+            {
+                Id = ForcedNextId;
+                ForcedNextId = 0;
+                nextId = Mathf.Max(nextId, Id + 1);
+            }
+            else
+            {
+                Id = nextId++;
+            }
             Health = definition.maxHealth;
         }
 
@@ -231,6 +255,12 @@ namespace LineOfFire.Units
         void Update()
         {
             float dt = Time.deltaTime;
+
+            if (!global::LineOfFire.Network.NetSession.IsSimulating)
+            {
+                UpdatePuppet(dt);
+                return;
+            }
 
             if (IsWounded)
             {
@@ -358,6 +388,63 @@ namespace LineOfFire.Units
             Destroy(gameObject);
         }
 
+        // ---------- Сетевая игра (клиент) ----------
+
+        Vector3 netPosition;
+        Quaternion netRotation;
+        bool hasNetState;
+
+        /// <summary>Клиент: применить состояние, присланное хостом.</summary>
+        public void ApplyNetState(Vector3 position, float yaw, float health, bool wounded,
+                                  float suppression, float construction)
+        {
+            netPosition = position;
+            netRotation = Quaternion.Euler(0f, yaw, 0f);
+            if (!hasNetState)
+            {
+                transform.SetPositionAndRotation(position, netRotation);
+                hasNetState = true;
+            }
+
+            Health = health;
+            Suppression = suppression;
+            if (wounded && !IsWounded) BecomeWounded();
+            else if (!wounded && IsWounded) Revive(health);
+
+            if (IsStructure && construction != ConstructionProgress)
+            {
+                bool wasConstructed = IsConstructed;
+                ConstructionProgress = construction;
+                ApplyConstructionVisual();
+                if (!wasConstructed && IsConstructed) Constructed?.Invoke(this);
+            }
+        }
+
+        /// <summary>Клиент: юнит погиб у хоста.</summary>
+        public void NetDie()
+        {
+            if (IsDead) return;
+            IsDead = true;
+            IsWounded = false;
+            if (container != null) container.Exit(this, transform.position);
+            if (definition.isVehicle) global::LineOfFire.Combat.Wreck.Spawn(this);
+            Died?.Invoke(this);
+            Destroy(gameObject);
+        }
+
+        /// <summary>Клиент: плавно подтягиваем юнит к позиции от хоста (она приходит 10 раз в секунду).</summary>
+        void UpdatePuppet(float dt)
+        {
+            if (IsDead) return;
+            if (hasNetState && container == null)
+            {
+                float k = 1f - Mathf.Exp(-12f * dt);
+                transform.position = Vector3.Lerp(transform.position, netPosition, k);
+                transform.rotation = Quaternion.Slerp(transform.rotation, netRotation, k);
+            }
+            if (!IsWounded) UpdatePose();
+        }
+
         // ---------- Стройка ----------
 
         /// <summary>Начать стройку: постройка появляется с 10% прочности и растёт до готовности.</summary>
@@ -449,8 +536,8 @@ namespace LineOfFire.Units
             hiddenInside = false;
             transform.SetParent(null, true);
             transform.position = groundPosition;
-            agent.enabled = true;
-            if (agent.isOnNavMesh) agent.Warp(groundPosition);
+            agent.enabled = global::LineOfFire.Network.NetSession.IsSimulating;
+            if (agent.enabled && agent.isOnNavMesh) agent.Warp(groundPosition);
             if (clickCollider != null) clickCollider.enabled = true;
             ApplyRenderers();
         }

@@ -132,8 +132,8 @@ namespace LineOfFire.Units
 
         void Update()
         {
-            // Постройки не ходят и не ищут укрытий.
-            if (self.IsStructure) return;
+            // Постройки не ходят и не ищут укрытий. На клиенте сетевой игры решения принимает хост.
+            if (self.IsStructure || !global::LineOfFire.Network.NetSession.IsSimulating) return;
             if (!self.IsAlive)
             {
                 ReleaseCover();

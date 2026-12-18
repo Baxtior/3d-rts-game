@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using LineOfFire.Base;
 using LineOfFire.Containers;
 using LineOfFire.Economy;
+using LineOfFire.Network;
 using LineOfFire.Units;
 using UnityEngine;
 
@@ -132,29 +133,63 @@ namespace LineOfFire.Commands
 
     /// <summary>
     /// Все приказы игрока и ИИ проходят через эту шину.
-    /// Сейчас приказ выполняется сразу. Для игры по локальной сети (недели 12–13)
-    /// здесь появится очередь: приказы будут собираться по тикам симуляции
-    /// и выполняться одинаково на обоих компьютерах.
+    /// В одиночной игре и на хосте приказ выполняется сразу.
+    /// На клиенте сетевой игры приказ отправляется хосту (NetCommands), а выполняет его хост.
     /// </summary>
     public static class CommandBus
     {
         public const float DefaultSpacing = 2.2f;
 
-        public static void Issue(MoveCommand command) => Execute(command);
+        public static void Issue(MoveCommand command)
+        {
+            if (NetSession.IsClient) NetCommands.Send(command);
+            else Execute(command);
+        }
 
-        public static void Issue(AttackCommand command) => Execute(command);
+        public static void Issue(AttackCommand command)
+        {
+            if (NetSession.IsClient) NetCommands.Send(command);
+            else Execute(command);
+        }
 
-        public static void Issue(EnterCommand command) => Execute(command);
+        public static void Issue(EnterCommand command)
+        {
+            if (NetSession.IsClient) NetCommands.Send(command);
+            else Execute(command);
+        }
 
-        public static void Issue(UnloadCommand command) => Execute(command);
+        public static void Issue(UnloadCommand command)
+        {
+            if (NetSession.IsClient) NetCommands.Send(command);
+            else Execute(command);
+        }
 
-        public static bool Issue(BuildCommand command) => Execute(command);
+        /// <summary>На клиенте возвращает true сразу: проверит и выполнит хост.</summary>
+        public static bool Issue(BuildCommand command)
+        {
+            if (!NetSession.IsClient) return Execute(command);
+            NetCommands.Send(command);
+            return true;
+        }
 
-        public static bool Issue(ProduceCommand command) => Execute(command);
+        public static bool Issue(ProduceCommand command)
+        {
+            if (!NetSession.IsClient) return Execute(command);
+            NetCommands.Send(command);
+            return true;
+        }
 
-        public static void Issue(CancelProductionCommand command) => Execute(command);
+        public static void Issue(CancelProductionCommand command)
+        {
+            if (NetSession.IsClient) NetCommands.Send(command);
+            else Execute(command);
+        }
 
-        public static void Issue(RallyCommand command) => Execute(command);
+        public static void Issue(RallyCommand command)
+        {
+            if (NetSession.IsClient) NetCommands.Send(command);
+            else Execute(command);
+        }
 
         static bool Execute(BuildCommand command)
         {

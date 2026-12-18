@@ -32,6 +32,7 @@ namespace LineOfFire.Economy
 
         void Update()
         {
+            if (!global::LineOfFire.Network.NetSession.IsSimulating) return;
             if (!self.IsAlive) return;
             // Игрок ведёт грузовик сам — ждём, пока доедет.
             if (self.Brain != null && self.Brain.CurrentActivity == UnitBrain.Activity.MovingByOrder) return;

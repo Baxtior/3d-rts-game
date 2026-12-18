@@ -6,6 +6,7 @@ using LineOfFire.Commands;
 using LineOfFire.Containers;
 using LineOfFire.Core;
 using LineOfFire.Economy;
+using LineOfFire.Network;
 using LineOfFire.Selection;
 using LineOfFire.UI;
 using LineOfFire.Units;
@@ -41,7 +42,7 @@ namespace LineOfFire.Bootstrap
         static readonly Color DepotColor = new Color(0.35f, 0.38f, 0.3f);
         static readonly Color FuelTankColor = new Color(0.75f, 0.6f, 0.2f);
 
-        [Tooltip("Сложность ИИ противника. Меняется в инспекторе объекта с этим скриптом до нажатия Play.")]
+        [Tooltip("Сложность ИИ противника. Выбирается в меню перед боем.")]
         [SerializeField] AiDifficulty aiDifficulty = AiDifficulty.Normal;
 
         Transform environment;
@@ -69,12 +70,70 @@ namespace LineOfFire.Bootstrap
             BuildCapturePoint("Браво", new Vector3(0f, 0f, 58f));
             BuildCapturePoint("Чарли", new Vector3(80f, 0f, -40f));
 
+            EnsureLight();
+
+            // Карта одинакова на обоих компьютерах. Что дальше — одиночный бой, хост или клиент — выбирают в меню.
+            gameObject.AddComponent<LobbyMenu>().Init(this);
+        }
+
+        public AiDifficulty AiLevel
+        {
+            get => aiDifficulty;
+            set => aiDifficulty = value;
+        }
+
+        /// <summary>
+        /// Начать бой. В одиночной игре и на хосте здесь создаются войска обеих сторон,
+        /// на клиенте — только интерфейс: юниты пришлёт хост.
+        /// </summary>
+        public void StartBattle(NetMode mode, NetConnection connection)
+        {
+            NetSession.Begin(mode, connection);
+            int localPlayer = NetSession.LocalPlayerId;
+
             PlayerEconomy.Register(PlayerId, Faction.Aegis);
             PlayerEconomy.Register(EnemyId, Faction.Monolith);
 
+            var systems = new GameObject("BattleSystems");
+            // Хост начинает рассылать появление юнитов ещё до того, как их создаст.
+            if (mode == NetMode.Host) systems.AddComponent<NetHostSync>().Init(connection);
+            if (mode == NetMode.Client) systems.AddComponent<NetClientSync>().Init(connection);
+
+            if (mode != NetMode.Client) SpawnArmies(mode);
+
+            // Камера у своей базы. Игрок 1 смотрит с севера на юг.
+            Camera cam = localPlayer == PlayerId
+                ? SetupCamera(new Vector3(-15f, 0f, -150f), 0f)
+                : SetupCamera(new Vector3(10f, 0f, 140f), 180f);
+
+            systems.AddComponent<VisibilitySystem>().Init(localPlayer);
+            var selection = systems.AddComponent<SelectionManager>();
+            selection.Init(cam, localPlayer);
+            systems.AddComponent<BuildPlacement>().Init(cam, localPlayer);
+            systems.AddComponent<EconomySystem>();
+            systems.AddComponent<BattleRules>().Init(PlayerId, EnemyId);
+            EnemyCommander commander = null;
+            if (mode == NetMode.Offline)
+            {
+                commander = systems.AddComponent<EnemyCommander>();
+                commander.Init(EnemyId, PlayerId, aiDifficulty);
+            }
+            systems.AddComponent<HealthBars>().Init(cam, localPlayer);
+            systems.AddComponent<BattleHud>().Init(localPlayer, commander);
+            systems.AddComponent<BasePanel>().Init(selection, cam, localPlayer);
+            systems.AddComponent<ContainerLabels>().Init(cam, localPlayer);
+            if (mode != NetMode.Offline) systems.AddComponent<NetStatusOverlay>();
+            new GameObject("FogOfWar").AddComponent<FogOfWarOverlay>().Init(localPlayer, MapHalfSize);
+        }
+
+        void SpawnArmies(NetMode mode)
+        {
             // Игрок: штаб, грузовик и ударная группа.
             UnitFactory.Create("hq", Faction.Aegis, PlayerId, new Vector3(-30f, 0f, -175f), Vector3.forward);
             UnitFactory.Create("truck", Faction.Aegis, PlayerId, new Vector3(-12f, 0f, -168f), Vector3.right);
+            // По сети у второго игрока на старте есть казарма — даём её и первому.
+            if (mode == NetMode.Host)
+                UnitFactory.Create("barracks", Faction.Aegis, PlayerId, new Vector3(-62f, 0f, -168f), Vector3.forward);
             SpawnGroup(UnitCatalog.Rifleman, Faction.Aegis, PlayerId, new Vector3(-20f, 0f, -120f), 7);
             SpawnGroup(UnitCatalog.Medic, Faction.Aegis, PlayerId, new Vector3(-20f, 0f, -126f), 1);
             SpawnGroup(UnitCatalog.MachineGunner, Faction.Aegis, PlayerId, new Vector3(20f, 0f, -120f), 2);
@@ -102,25 +161,6 @@ namespace LineOfFire.Bootstrap
             foreach (Unit u in SpawnGroup(UnitCatalog.Rifleman, Faction.Monolith, EnemyId,
                          fortifiedHouse.EntrancePoint(new Vector3(8f, 0f, -20f)), 1))
                 fortifiedHouse.TryEnter(u);
-
-            Camera cam = SetupCamera(new Vector3(-15f, 0f, -150f));
-
-            var systems = new GameObject("BattleSystems");
-            systems.AddComponent<VisibilitySystem>().Init(PlayerId);
-            var selection = systems.AddComponent<SelectionManager>();
-            selection.Init(cam, PlayerId);
-            systems.AddComponent<BuildPlacement>().Init(cam, PlayerId);
-            systems.AddComponent<EconomySystem>();
-            systems.AddComponent<BattleRules>().Init(PlayerId, EnemyId);
-            var commander = systems.AddComponent<EnemyCommander>();
-            commander.Init(EnemyId, PlayerId, aiDifficulty);
-            systems.AddComponent<HealthBars>().Init(cam, PlayerId);
-            systems.AddComponent<BattleHud>().Init(PlayerId, commander);
-            systems.AddComponent<BasePanel>().Init(selection, cam, PlayerId);
-            systems.AddComponent<ContainerLabels>().Init(cam, PlayerId);
-            new GameObject("FogOfWar").AddComponent<FogOfWarOverlay>().Init(PlayerId, MapHalfSize);
-
-            EnsureLight();
         }
 
         static UnitDefinition Renamed(UnitDefinition def, string name)
@@ -292,7 +332,7 @@ namespace LineOfFire.Bootstrap
 
         // ---------- Камера и свет ----------
 
-        Camera SetupCamera(Vector3 focus)
+        Camera SetupCamera(Vector3 focus, float yaw)
         {
             Camera cam = Camera.main;
             if (cam == null)
@@ -305,6 +345,7 @@ namespace LineOfFire.Bootstrap
 
             var rig = new GameObject("CameraRig");
             rig.transform.position = focus;
+            rig.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
             cam.transform.SetParent(rig.transform, false);
             var controller = rig.AddComponent<RtsCameraController>();
             controller.Init(cam, new Vector2(-MapHalfSize, -MapHalfSize), new Vector2(MapHalfSize, MapHalfSize));

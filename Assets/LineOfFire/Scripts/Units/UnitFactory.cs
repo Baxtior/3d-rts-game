@@ -78,7 +78,7 @@ namespace LineOfFire.Units
                     OnStructureConstructed(unit);
                 }
             }
-            else if (NavMesh.SamplePosition(position, out NavMeshHit hit, 5f, NavMesh.AllAreas))
+            else if (unit.Agent.enabled && NavMesh.SamplePosition(position, out NavMeshHit hit, 5f, NavMesh.AllAreas))
             {
                 unit.Agent.Warp(hit.position);
             }

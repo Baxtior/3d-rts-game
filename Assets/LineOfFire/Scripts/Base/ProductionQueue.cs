@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using LineOfFire.Economy;
+using LineOfFire.Network;
 using LineOfFire.Units;
 using UnityEngine;
 
@@ -65,8 +66,20 @@ namespace LineOfFire.Base
             HasRallyPoint = true;
         }
 
+        /// <summary>Клиент сетевой игры: очередь и прогресс приходят от хоста.</summary>
+        public void ApplyNetState(IList<string> keys, float progress01, bool hasRally, Vector3 rally)
+        {
+            queue.Clear();
+            queue.AddRange(keys);
+            UnitDefinition def = queue.Count > 0 ? UnitCatalog.Get(queue[0]) : null;
+            progress = def != null ? progress01 * def.buildTime : 0f;
+            HasRallyPoint = hasRally;
+            RallyPoint = rally;
+        }
+
         void Update()
         {
+            if (!NetSession.IsSimulating) return;
             if (!self.IsAlive || !self.IsConstructed || queue.Count == 0) return;
             UnitDefinition def = UnitCatalog.Get(queue[0]);
             if (def == null)

@@ -51,6 +51,7 @@ namespace LineOfFire.Economy
 
         void Update()
         {
+            if (!global::LineOfFire.Network.NetSession.IsSimulating) return;
             timer -= Time.deltaTime;
             if (timer > 0f) return;
             timer = TickInterval;
@@ -118,6 +119,17 @@ namespace LineOfFire.Economy
             }
 
             if (before != OwnerId) Repaint();
+        }
+
+        /// <summary>Клиент сетевой игры: состояние точки приходит от хоста.</summary>
+        public void ApplyNetState(int owner, int capturing, float progress, bool contested)
+        {
+            bool repaint = owner != OwnerId;
+            OwnerId = owner;
+            CapturingPlayer = capturing;
+            Progress = progress;
+            IsContested = contested;
+            if (repaint) Repaint();
         }
 
         void Repaint()

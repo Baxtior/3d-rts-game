@@ -132,6 +132,7 @@ namespace LineOfFire.AI
 
         void Update()
         {
+            if (!global::LineOfFire.Network.NetSession.IsSimulating) return;
             if (settings.ThinkInterval <= 0f) return; // Init не вызван
             elapsed += Time.deltaTime;
             thinkTimer -= Time.deltaTime;
