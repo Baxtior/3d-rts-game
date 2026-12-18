@@ -1,0 +1,175 @@
+fileFormatVersion: 2
+guid: ab727052059093041910485ee9c94f40
+ScriptedImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 2
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+  script: {fileID: 11500000, guid: 715df9372183c47e389bb6e19fbc3b52, type: 3}
+  editorImportSettings:
+    generateSecondaryUVSet: 0
+  importSettings:
+    nodeNameMethod: 1
+    animationMethod: 2
+    generateMipMaps: 1
+    texturesReadable: 0
+    defaultMinFilterMode: 9729
+    defaultMagFilterMode: 9729
+    anisotropicFilterLevel: 1
+  instantiationSettings:
+    mask: -1
+    layer: 0
+    skinUpdateWhenOffscreen: 1
+    lightIntensityFactor: 1
+    sceneObjectCreation: 2
+  assetDependencies:
+  - type: 0
+    originalUri: Assets\LineOfFire\Resources\Models\T80\scene.bin
+    assetPath: Assets\LineOfFire\Resources\Models\T80\scene.bin
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\0a2d5507-e633-4897-a8c6-59e43483b7e9_baseColor.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\0a2d5507-e633-4897-a8c6-59e43483b7e9_baseColor.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\0a2d5507-e633-4897-a8c6-59e43483b7e9_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\0a2d5507-e633-4897-a8c6-59e43483b7e9_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\0a2d5507-e633-4897-a8c6-59e43483b7e9_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\0a2d5507-e633-4897-a8c6-59e43483b7e9_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\12dbafbd-68b8-4131-b490-a3f68ed51700_baseColor.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\12dbafbd-68b8-4131-b490-a3f68ed51700_baseColor.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\12dbafbd-68b8-4131-b490-a3f68ed51700_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\12dbafbd-68b8-4131-b490-a3f68ed51700_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\12dbafbd-68b8-4131-b490-a3f68ed51700_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\12dbafbd-68b8-4131-b490-a3f68ed51700_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\1ed389bb-bda2-4e2e-9a56-bdf8d3b01fbc_baseColor.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\1ed389bb-bda2-4e2e-9a56-bdf8d3b01fbc_baseColor.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\1ed389bb-bda2-4e2e-9a56-bdf8d3b01fbc_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\1ed389bb-bda2-4e2e-9a56-bdf8d3b01fbc_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\1ed389bb-bda2-4e2e-9a56-bdf8d3b01fbc_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\1ed389bb-bda2-4e2e-9a56-bdf8d3b01fbc_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\3070cda8-9941-4601-8adf-fb0c665329be_baseColor.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\3070cda8-9941-4601-8adf-fb0c665329be_baseColor.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\3070cda8-9941-4601-8adf-fb0c665329be_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\3070cda8-9941-4601-8adf-fb0c665329be_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\3070cda8-9941-4601-8adf-fb0c665329be_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\3070cda8-9941-4601-8adf-fb0c665329be_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\37734e2c-ddb8-4073-8971-9abbcdfd092e_baseColor.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\37734e2c-ddb8-4073-8971-9abbcdfd092e_baseColor.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\37734e2c-ddb8-4073-8971-9abbcdfd092e_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\37734e2c-ddb8-4073-8971-9abbcdfd092e_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\37734e2c-ddb8-4073-8971-9abbcdfd092e_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\37734e2c-ddb8-4073-8971-9abbcdfd092e_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\3887d75a-c75d-4c4d-8f61-179f1a91f95f_baseColor.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\3887d75a-c75d-4c4d-8f61-179f1a91f95f_baseColor.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\3887d75a-c75d-4c4d-8f61-179f1a91f95f_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\3887d75a-c75d-4c4d-8f61-179f1a91f95f_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\3887d75a-c75d-4c4d-8f61-179f1a91f95f_emissive.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\3887d75a-c75d-4c4d-8f61-179f1a91f95f_emissive.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\3887d75a-c75d-4c4d-8f61-179f1a91f95f_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\3887d75a-c75d-4c4d-8f61-179f1a91f95f_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\53b0ca2f-22c0-440e-a61e-ca5281f2551c_baseColor.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\53b0ca2f-22c0-440e-a61e-ca5281f2551c_baseColor.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\53b0ca2f-22c0-440e-a61e-ca5281f2551c_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\53b0ca2f-22c0-440e-a61e-ca5281f2551c_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\53b0ca2f-22c0-440e-a61e-ca5281f2551c_emissive.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\53b0ca2f-22c0-440e-a61e-ca5281f2551c_emissive.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\53b0ca2f-22c0-440e-a61e-ca5281f2551c_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\53b0ca2f-22c0-440e-a61e-ca5281f2551c_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\64d8d5d9-3e47-4ee9-b31a-d2291b51744e_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\64d8d5d9-3e47-4ee9-b31a-d2291b51744e_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\67d4a250-8f3c-4771-9c65-aaaf64877c6c_baseColor.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\67d4a250-8f3c-4771-9c65-aaaf64877c6c_baseColor.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\67d4a250-8f3c-4771-9c65-aaaf64877c6c_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\67d4a250-8f3c-4771-9c65-aaaf64877c6c_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\67d4a250-8f3c-4771-9c65-aaaf64877c6c_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\67d4a250-8f3c-4771-9c65-aaaf64877c6c_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\6ad35fba-b003-48dc-b161-6f9f31c335da_baseColor.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\6ad35fba-b003-48dc-b161-6f9f31c335da_baseColor.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\6ad35fba-b003-48dc-b161-6f9f31c335da_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\6ad35fba-b003-48dc-b161-6f9f31c335da_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\6ad35fba-b003-48dc-b161-6f9f31c335da_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\6ad35fba-b003-48dc-b161-6f9f31c335da_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\788de666-42f7-49c2-8827-9a00e21622b3_baseColor.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\788de666-42f7-49c2-8827-9a00e21622b3_baseColor.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\788de666-42f7-49c2-8827-9a00e21622b3_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\788de666-42f7-49c2-8827-9a00e21622b3_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\788de666-42f7-49c2-8827-9a00e21622b3_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\788de666-42f7-49c2-8827-9a00e21622b3_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\7fa5db25-1b25-40e7-b77c-15de440ee61b_baseColor.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\7fa5db25-1b25-40e7-b77c-15de440ee61b_baseColor.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\7fa5db25-1b25-40e7-b77c-15de440ee61b_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\7fa5db25-1b25-40e7-b77c-15de440ee61b_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\7fa5db25-1b25-40e7-b77c-15de440ee61b_emissive.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\7fa5db25-1b25-40e7-b77c-15de440ee61b_emissive.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\7fa5db25-1b25-40e7-b77c-15de440ee61b_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\7fa5db25-1b25-40e7-b77c-15de440ee61b_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\9c5fdab0-a14e-4270-9c18-5ace6fd4f889_baseColor.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\9c5fdab0-a14e-4270-9c18-5ace6fd4f889_baseColor.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\9c5fdab0-a14e-4270-9c18-5ace6fd4f889_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\9c5fdab0-a14e-4270-9c18-5ace6fd4f889_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\9c5fdab0-a14e-4270-9c18-5ace6fd4f889_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\9c5fdab0-a14e-4270-9c18-5ace6fd4f889_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\a44da5e5-5160-4e4d-878d-142b43e32ac4_baseColor.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\a44da5e5-5160-4e4d-878d-142b43e32ac4_baseColor.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\a44da5e5-5160-4e4d-878d-142b43e32ac4_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\a44da5e5-5160-4e4d-878d-142b43e32ac4_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\a44da5e5-5160-4e4d-878d-142b43e32ac4_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\a44da5e5-5160-4e4d-878d-142b43e32ac4_normal.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\d0819b2f-2750-427d-a7ce-3c01224ff6ed_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\d0819b2f-2750-427d-a7ce-3c01224ff6ed_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\eaeeed2b-b450-4e13-87fc-a73bd31e0042_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\eaeeed2b-b450-4e13-87fc-a73bd31e0042_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\f09caddf-c423-40cd-980c-e85eb74ec3cf_baseColor.jpeg
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\f09caddf-c423-40cd-980c-e85eb74ec3cf_baseColor.jpeg
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\f09caddf-c423-40cd-980c-e85eb74ec3cf_metallicRoughness.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\f09caddf-c423-40cd-980c-e85eb74ec3cf_metallicRoughness.png
+  - type: 1
+    originalUri: Assets\LineOfFire\Resources\Models\T80\textures\f09caddf-c423-40cd-980c-e85eb74ec3cf_normal.png
+    assetPath: Assets\LineOfFire\Resources\Models\T80\textures\f09caddf-c423-40cd-980c-e85eb74ec3cf_normal.png
+  reportItems: []

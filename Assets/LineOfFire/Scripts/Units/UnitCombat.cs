@@ -407,10 +407,15 @@ namespace LineOfFire.Units
         /// <summary>Клиент: показать выстрел, присланный хостом.</summary>
         public void ShowNetShot(Vector3 from, Vector3 to) => ShowTracer(from, to);
 
+        TankAnimator tankVisual;
+
         void ShowTracer(Vector3 from, Vector3 to)
         {
             // Выстрелы невидимых для игрока юнитов не показываем, чтобы не выдавать их позицию.
             if (!self.RenderVisible) return;
+            // У модели танка трассер начинается у дула (только вид, расчёт попадания не меняется).
+            if (tankVisual == null) tankVisual = GetComponentInChildren<TankAnimator>();
+            if (tankVisual != null && tankVisual.Muzzle != null) from = tankVisual.Muzzle.position;
             tracer.SetPosition(0, from);
             tracer.SetPosition(1, to);
             tracer.enabled = true;

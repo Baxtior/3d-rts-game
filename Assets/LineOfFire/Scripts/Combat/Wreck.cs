@@ -23,6 +23,20 @@ namespace LineOfFire.Combat
             go.transform.localScale = new Vector3(2.6f, 1.8f, 6.3f);
             go.GetComponent<Renderer>().sharedMaterial = Materials.Get(WreckColor);
 
+            // У танка с моделью остов — та же модель, сгоревшая, с башней в последнем положении.
+            var tank = vehicle.GetComponentInChildren<TankAnimator>();
+            if (tank != null)
+            {
+                GameObject burnt = TankModels.CreateWreck(tank.TurretLocalRotation, tank.GunLocalRotation);
+                if (burnt != null)
+                {
+                    burnt.transform.SetPositionAndRotation(t.position, t.rotation * Quaternion.Euler(0f, 0f, 2f));
+                    go.GetComponent<Renderer>().enabled = false;
+                    // Коробка остаётся невидимым препятствием и укрытием; модель живёт и исчезает вместе с ней.
+                    go.AddComponent<DestroyWith>().Init(burnt);
+                }
+            }
+
             // Вырезает проход в навигационной сетке без пересборки всей карты.
             var obstacle = go.AddComponent<NavMeshObstacle>();
             obstacle.shape = NavMeshObstacleShape.Box;
@@ -62,5 +76,13 @@ namespace LineOfFire.Combat
             Physics.SyncTransforms();
             CoverPoints.Add(cover);
         }
+    }
+
+    /// <summary>Уничтожает связанный объект вместе с этим (модель остова вместе с невидимой коробкой).</summary>
+    public class DestroyWith : MonoBehaviour
+    {
+        GameObject other;
+        public void Init(GameObject o) => other = o;
+        void OnDestroy() { if (other != null) Destroy(other); }
     }
 }

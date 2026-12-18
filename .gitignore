@@ -29,3 +29,9 @@ crashlytics-buildid.txt
 .DS_Store
 Thumbs.db
 *.slnx
+
+# Танк, собранный из модели скриптом TankModelBuilder (создаётся сам при открытии проекта)
+/Assets/LineOfFire/Resources/Models/T80/T80_Split.prefab
+/Assets/LineOfFire/Resources/Models/T80/T80_Split.prefab.meta
+/Assets/LineOfFire/Resources/Models/T80/T80_Meshes.asset
+/Assets/LineOfFire/Resources/Models/T80/T80_Meshes.asset.meta

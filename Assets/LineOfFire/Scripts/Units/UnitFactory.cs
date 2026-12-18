@@ -178,6 +178,19 @@ namespace LineOfFire.Units
 
         static Transform BuildVehicleVisual(GameObject root, UnitDefinition def, Color color)
         {
+            if (def.key == "tank")
+            {
+                // Настоящая модель T-80 (башня и ствол анимируются TankAnimator). Нет модели — коробки ниже.
+                GameObject model = TankModels.Create(color);
+                if (model != null)
+                {
+                    var modelBody = new GameObject("Body");
+                    modelBody.transform.SetParent(root.transform, false);
+                    model.transform.SetParent(modelBody.transform, false);
+                    return modelBody.transform;
+                }
+            }
+
             GameObject body = Primitive(PrimitiveType.Cube, "Body", root.transform);
             if (def.isTruck)
             {
