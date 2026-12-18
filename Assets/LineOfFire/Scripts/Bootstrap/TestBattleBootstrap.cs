@@ -1,3 +1,4 @@
+using LineOfFire.AI;
 using LineOfFire.Base;
 using LineOfFire.CameraControl;
 using LineOfFire.Combat;
@@ -39,6 +40,9 @@ namespace LineOfFire.Bootstrap
         static readonly Color SandbagColor = new Color(0.66f, 0.6f, 0.42f);
         static readonly Color DepotColor = new Color(0.35f, 0.38f, 0.3f);
         static readonly Color FuelTankColor = new Color(0.75f, 0.6f, 0.2f);
+
+        [Tooltip("Сложность ИИ противника. Меняется в инспекторе объекта с этим скриптом до нажатия Play.")]
+        [SerializeField] AiDifficulty aiDifficulty = AiDifficulty.Normal;
 
         Transform environment;
         readonly List<CoverObject> covers = new List<CoverObject>();
@@ -108,8 +112,10 @@ namespace LineOfFire.Bootstrap
             systems.AddComponent<BuildPlacement>().Init(cam, PlayerId);
             systems.AddComponent<EconomySystem>();
             systems.AddComponent<BattleRules>().Init(PlayerId, EnemyId);
+            var commander = systems.AddComponent<EnemyCommander>();
+            commander.Init(EnemyId, PlayerId, aiDifficulty);
             systems.AddComponent<HealthBars>().Init(cam, PlayerId);
-            systems.AddComponent<BattleHud>().Init(PlayerId);
+            systems.AddComponent<BattleHud>().Init(PlayerId, commander);
             systems.AddComponent<BasePanel>().Init(selection, cam, PlayerId);
             systems.AddComponent<ContainerLabels>().Init(cam, PlayerId);
             new GameObject("FogOfWar").AddComponent<FogOfWarOverlay>().Init(PlayerId, MapHalfSize);

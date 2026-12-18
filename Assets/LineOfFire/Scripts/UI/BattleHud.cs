@@ -1,3 +1,4 @@
+using LineOfFire.AI;
 using LineOfFire.Base;
 using LineOfFire.Units;
 using UnityEngine;
@@ -13,7 +14,13 @@ namespace LineOfFire.UI
         GUIStyle bigStyle;
         string result;
 
-        public void Init(int localPlayer) => localPlayerId = localPlayer;
+        EnemyCommander commander;
+
+        public void Init(int localPlayer, EnemyCommander enemyAi = null)
+        {
+            localPlayerId = localPlayer;
+            commander = enemyAi;
+        }
 
         void Update()
         {
@@ -51,8 +58,15 @@ namespace LineOfFire.UI
             GUI.Label(new Rect(12, 30, 900, 24),
                 "ЛКМ — выбрать, рамка — выделить, ПКМ — идти / атаковать, Ctrl+1..9 — группа, U — высадить", style);
 
+            if (commander != null)
+                GUI.Label(new Rect(12, 52, 900, 24),
+                    $"ИИ противника ({DifficultyName(commander.Difficulty)}): {commander.Status}", style);
+
             if (result != null)
                 GUI.Label(new Rect(0, Screen.height / 2f - 70, Screen.width, 140), result, bigStyle);
         }
+
+        static string DifficultyName(AiDifficulty d) =>
+            d == AiDifficulty.Easy ? "лёгкий" : d == AiDifficulty.Hard ? "сложный" : "нормальный";
     }
 }
