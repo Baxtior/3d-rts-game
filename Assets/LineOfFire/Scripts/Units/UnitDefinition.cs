@@ -42,6 +42,7 @@ namespace LineOfFire.Units
         [Tooltip("Инженер: роет окопы")] public bool isEngineer;
         [Tooltip("Сколько пехотинцев везёт (0 — не транспорт)")] public int transportCapacity;
         [Tooltip("Дрон: летает над картой, сбить его может только оружие ПВО")] public bool isDrone;
+        [Tooltip("Вертолёт: летает как дрон, но РЭБ его не глушит")] public bool isHelicopter;
         [Tooltip("Высота полёта дрона, м")] public float flightHeight;
         [Tooltip("Заряд батареи дрона, с (0 — без ограничения)")] public float batterySeconds;
         [Tooltip("Радиус РЭБ: глушит вражеские дроны (0 — нет)")] public float ewRadius;
@@ -79,7 +80,7 @@ namespace LineOfFire.Units
         /// <summary>Все ключи каталога.</summary>
         public static readonly string[] Keys =
             { "rifleman", "mg", "at", "medic", "engineer", "apc", "tank", "truck", "recon_drone", "fpv", "ew",
-              "hq", "barracks", "factory" };
+              "heli", "hq", "barracks", "factory" };
 
         /// <summary>Новое описание по ключу (каждый вызов — новый объект).</summary>
         public static UnitDefinition Get(string key)
@@ -97,6 +98,7 @@ namespace LineOfFire.Units
                 case "recon_drone": return ReconDrone;
                 case "fpv": return FpvDrone;
                 case "ew": return EwStation;
+                case "heli": return Helicopter;
                 case "hq": return Headquarters;
                 case "barracks": return Barracks;
                 case "factory": return Factory;
@@ -345,6 +347,35 @@ namespace LineOfFire.Units
         };
 
         // ---------- Постройки ----------
+
+        /// <summary>
+        /// Многоцелевой вертолёт (пока упрощённо): летит на 30 м, выше деревьев и домов,
+        /// с бортовым пулемётом. Сбить его может только оружие ПВО (пулемёты, пушки БТР), РЭБ не действует.
+        /// Пока только на старте, не нанимается.
+        /// </summary>
+        public static UnitDefinition Helicopter => new UnitDefinition
+        {
+            key = "heli",
+            displayName = "Вертолёт",
+            isDrone = true,
+            isHelicopter = true,
+            costSupply = 600, costFuel = 150, buildTime = 40f,
+            maxHealth = 700f,
+            sightRange = 90f,
+            eyeHeight = 1f,
+            flightHeight = 30f,
+            speed = 30f,
+            massKg = 9900f,
+            bodySize = new Vector3(3f, 4f, 16f), // UH-60: фюзеляж 15,3 м, высота с винтом 5,1 м
+            radius = 1.5f,
+            height = 4f,
+            weapon = new WeaponStats
+            {
+                name = "Бортовой пулемёт", range = 80f, damage = 20f, burstSize = 10,
+                shotInterval = 0.06f, burstPause = 1.8f, accuracy = 0.35f, moveAccuracy = 0.3f, vsArmor = 0.05f,
+                suppression = 16f, antiAir = true
+            }
+        };
 
         public static UnitDefinition Headquarters => new UnitDefinition
         {

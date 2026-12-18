@@ -147,6 +147,8 @@ namespace LineOfFire.Bootstrap
             SpawnGroup(UnitCatalog.AntiTank, faction, owner, P(army + new Vector3(12f, 0f, 0f)), 1);
             SpawnGroup(UnitCatalog.Engineer, faction, owner, P(army + new Vector3(12f, 0f, -6f)), 1);
             SpawnGroup(UnitCatalog.Tank, faction, owner, P(army + new Vector3(0f, 0f, -14f)), 1);
+            // Вертолёт пока выдаётся только на старте, нанять его нельзя.
+            SpawnGroup(UnitCatalog.Helicopter, faction, owner, P(army + new Vector3(-30f, 0f, -20f)), 1);
         }
 
         static UnitDefinition Renamed(UnitDefinition def, string name)

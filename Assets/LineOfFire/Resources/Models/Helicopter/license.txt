@@ -1,0 +1,11 @@
+Model Information:
+* title:	Military Helicopter Blackhawk Gameready
+* source:	https://sketchfab.com/3d-models/military-helicopter-blackhawk-gameready-ef68553cd30a420d8b62b22affb545e6
+* author:	Vavtrudner (https://sketchfab.com/Vavtrudner)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Military Helicopter Blackhawk Gameready" (https://sketchfab.com/3d-models/military-helicopter-blackhawk-gameready-ef68553cd30a420d8b62b22affb545e6) by Vavtrudner (https://sketchfab.com/Vavtrudner) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

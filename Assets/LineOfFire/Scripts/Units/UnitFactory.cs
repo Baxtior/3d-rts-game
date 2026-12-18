@@ -28,6 +28,7 @@ namespace LineOfFire.Units
             root.transform.rotation = Quaternion.LookRotation(facing);
 
             Transform body = def.isStructure ? BuildStructureVisual(root, def, color)
+                           : def.isHelicopter ? BuildHelicopterVisual(root, def, color)
                            : def.isDrone ? BuildDroneVisual(root, def, color)
                            : def.isVehicle ? BuildVehicleVisual(root, def, color)
                            : BuildInfantryVisual(root, def, color);
@@ -92,9 +93,9 @@ namespace LineOfFire.Units
                     OnStructureConstructed(unit);
                 }
             }
-            else if (unit.Agent.enabled && NavMesh.SamplePosition(position, out NavMeshHit hit, 5f, NavMesh.AllAreas))
+            else
             {
-                unit.Agent.Warp(hit.position);
+                unit.PlaceOnNavMesh(position);
             }
             return unit;
         }
@@ -276,6 +277,15 @@ namespace LineOfFire.Units
         /// Дрон: корпус в цвете игрока и четыре винта на лучах. FPV — меньше и с зарядом снизу.
         /// Размах по винтам ≈ 1,82 x size: разведчик 0,8 м (квадрокоптер класса Matrice), FPV 0,35 м (7 дюймов).
         /// </summary>
+        static Transform BuildHelicopterVisual(GameObject root, UnitDefinition def, Color color)
+        {
+            GameObject model = HelicopterModels.Create(color);
+            if (model == null) return BuildDroneVisual(root, def, color);
+            model.name = "Body";
+            model.transform.SetParent(root.transform, false);
+            return model.transform;
+        }
+
         static Transform BuildDroneVisual(GameObject root, UnitDefinition def, Color color)
         {
             bool fpv = def.weapon.kamikaze;

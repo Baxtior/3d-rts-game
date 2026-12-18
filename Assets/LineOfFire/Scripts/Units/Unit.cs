@@ -174,7 +174,7 @@ namespace LineOfFire.Units
         /// <summary>РЭБ глушит дрон на время duration.</summary>
         public void Jam(float duration)
         {
-            if (!IsDrone || IsDead) return;
+            if (!IsDrone || IsDead || definition.isHelicopter) return;
             if (!IsJammed) Stop(); // связь потеряна — дрон зависает на месте
             jammedUntil = Mathf.Max(jammedUntil, Time.time + duration);
         }
@@ -377,6 +377,14 @@ namespace LineOfFire.Units
                 agent.acceleration = 30f;
                 agent.angularSpeed = 540f;
                 agent.stoppingDistance = 1f;
+                if (def.isHelicopter)
+                {
+                    // Тяжёлая машина: медленно разгоняется и тормозит, плавно разворачивается.
+                    agent.acceleration = 7f;
+                    agent.angularSpeed = 70f;
+                    agent.stoppingDistance = 4f;
+                }
+                PlaceOnNavMesh(transform.position);
             }
             Battery = def.batterySeconds;
             if (def.isVehicle && !def.isDrone)
@@ -424,6 +432,22 @@ namespace LineOfFire.Units
             renderers = meshes.ToArray();
             if (selectionMarker != null) selectionMarker.SetActive(IsSelected);
             Spawned?.Invoke(this);
+        }
+
+        /// <summary>
+        /// Поставить агента на сетку в точке (у земли). Летающему агенту с высотой полёта
+        /// Warp не удаётся: ставим его с нулевой высотой и поднимаем уже на сетке.
+        /// </summary>
+        public bool PlaceOnNavMesh(Vector3 position)
+        {
+            if (agent == null || !agent.enabled) return false;
+            float range = definition != null && definition.isDrone ? definition.flightHeight * 2f + 5f : 5f;
+            if (!NavMesh.SamplePosition(position, out NavMeshHit ground, range, NavMesh.AllAreas)) return false;
+            float offset = definition != null && definition.isDrone ? definition.flightHeight : agent.baseOffset;
+            agent.baseOffset = 0f;
+            bool placed = agent.Warp(ground.position);
+            agent.baseOffset = offset;
+            return placed;
         }
 
         void Awake()
@@ -608,7 +632,7 @@ namespace LineOfFire.Units
             if (definition.isVehicle) global::LineOfFire.Combat.Wreck.Spawn(this);
             else if (IsStructure) global::LineOfFire.Combat.Wreck.SpawnRuins(this);
             else if (IsDrone && renderVisible)
-                global::LineOfFire.Combat.Explosion.Spawn(transform.position, definition.weapon.kamikaze ? 7f : 2.5f);
+                global::LineOfFire.Combat.Explosion.Spawn(transform.position, definition.weapon.kamikaze ? 7f : definition.isHelicopter ? 6f : 2.5f);
             Died?.Invoke(this);
             Destroy(gameObject);
         }
@@ -656,7 +680,7 @@ namespace LineOfFire.Units
             if (definition.isVehicle) global::LineOfFire.Combat.Wreck.Spawn(this);
             else if (IsStructure) global::LineOfFire.Combat.Wreck.SpawnRuins(this);
             else if (IsDrone && renderVisible)
-                global::LineOfFire.Combat.Explosion.Spawn(transform.position, definition.weapon.kamikaze ? 7f : 2.5f);
+                global::LineOfFire.Combat.Explosion.Spawn(transform.position, definition.weapon.kamikaze ? 7f : definition.isHelicopter ? 6f : 2.5f);
             Died?.Invoke(this);
             Destroy(gameObject);
         }
