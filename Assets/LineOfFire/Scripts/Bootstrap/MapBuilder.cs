@@ -143,17 +143,40 @@ namespace LineOfFire.Bootstrap
         /// Текстура земли "Rocky Trail 02" (Poly Haven, CC0) из Resources/Textures/Ground
         /// с шейдером без видимых повторов. Нет текстуры или шейдера — земля однотонная.
         /// </summary>
-        static Material GroundMaterial()
+        static Material GroundMaterial() => TexturedMaterial("Ground", 6f, 17f, 0.18f);
+
+        static Material roadMaterial;
+        static bool roadMaterialLoaded;
+
+        /// <summary>Асфальт "Asphalt 02" (Poly Haven, CC0) на дорогах, тот же шейдер без повторов. Один на все дороги.</summary>
+        static Material RoadMaterial()
+        {
+            if (!roadMaterialLoaded)
+            {
+                roadMaterialLoaded = true;
+                roadMaterial = TexturedMaterial("Road", 4f, 11f, 0.1f);
+            }
+            return roadMaterial;
+        }
+
+        /// <summary>
+        /// Материал из Resources/Textures/&lt;name&gt;/&lt;name&gt;_Albedo (+ _Normal, _ARM, если есть) с шейдером Ground.
+        /// tile, tile2 — размеры повторов текстуры в метрах, macro — сила крупных пятен.
+        /// </summary>
+        static Material TexturedMaterial(string name, float tile, float tile2, float macro)
         {
             Shader shader = Resources.Load<Shader>("Shaders/Ground");
-            Texture2D albedo = Resources.Load<Texture2D>("Textures/Ground/Ground_Albedo");
+            Texture2D albedo = Resources.Load<Texture2D>($"Textures/{name}/{name}_Albedo");
             if (shader == null || albedo == null || !shader.isSupported) return null;
-            var mat = new Material(shader) { name = "Ground" };
+            var mat = new Material(shader) { name = name };
             mat.SetTexture("_MainTex", albedo);
-            Texture2D normal = Resources.Load<Texture2D>("Textures/Ground/Ground_Normal");
+            Texture2D normal = Resources.Load<Texture2D>($"Textures/{name}/{name}_Normal");
             if (normal != null) mat.SetTexture("_BumpMap", normal);
-            Texture2D arm = Resources.Load<Texture2D>("Textures/Ground/Ground_ARM");
+            Texture2D arm = Resources.Load<Texture2D>($"Textures/{name}/{name}_ARM");
             if (arm != null) mat.SetTexture("_ARM", arm);
+            mat.SetFloat("_Tile", tile);
+            mat.SetFloat("_Tile2", tile2);
+            mat.SetFloat("_Macro", macro);
             return mat;
         }
 
@@ -176,7 +199,9 @@ namespace LineOfFire.Bootstrap
         {
             Vector3 dir = to - from;
             float length = dir.magnitude;
-            Flat("Road", (from + to) / 2f, new Vector3(width, length), Quaternion.LookRotation(dir).eulerAngles.y, RoadColor, 0.015f);
+            Renderer road = Flat("Road", (from + to) / 2f, new Vector3(width, length), Quaternion.LookRotation(dir).eulerAngles.y, RoadColor, 0.015f);
+            Material asphalt = RoadMaterial();
+            if (asphalt != null) road.sharedMaterial = asphalt;
             MinimapLine(from, to, width, RoadColor);
         }
 
@@ -521,7 +546,7 @@ namespace LineOfFire.Bootstrap
         }
 
         /// <summary>Плоская цветная полоса на земле без коллайдера (дорога, вода, поле).</summary>
-        void Flat(string name, Vector3 center, Vector2 size, float yaw, Color color, float height)
+        Renderer Flat(string name, Vector3 center, Vector2 size, float yaw, Color color, float height)
         {
             GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = name;
@@ -533,6 +558,7 @@ namespace LineOfFire.Bootstrap
             var r = go.GetComponent<Renderer>();
             r.sharedMaterial = Materials.Get(color);
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return r;
         }
 
         void BakeNavMesh(GameObject ground)

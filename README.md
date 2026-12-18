@@ -312,4 +312,5 @@ Assets/LineOfFire/
 - Модель БТР: "BTR-80AK" (https://sketchfab.com/3d-models/btr-80ak-2d4e3542fa594378964c4fed1924df95) by 42manako (https://sketchfab.com/42manako), licensed under CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/). **Только некоммерческое использование**: перед продажей игры модель нужно заменить.
 - Модель штаба: "Futuristic Building" (https://sketchfab.com/3d-models/futuristic-building-e73f9bb9981d469c8a8ccdc1f168faad) by 3DHaupt (https://sketchfab.com/dennish2010), licensed under CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/). **Только некоммерческое использование**: перед продажей игры модель нужно заменить. Текстуры уменьшены до 1024.
 - Текстура земли: "Rocky Trail 02" (https://polyhaven.com/a/rocky_trail_02), Poly Haven, CC0. Шейдер Resources/Shaders/Ground смешивает три повёрнутых слоя, чтобы не было видно повторов.
+- Текстура дорог: "Asphalt 02" (https://polyhaven.com/a/asphalt_02), Poly Haven, CC0. Сохранена в JPG.
 - Анимации пехоты (стойка, ходьба, бег, стрельба, присед, ползание, падение): Mixamo (https://www.mixamo.com), Adobe. Лежат в Resources/Animations/Soldier.

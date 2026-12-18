@@ -2,10 +2,10 @@ using UnityEditor;
 
 namespace LineOfFire.EditorTools
 {
-    /// <summary>Импорт текстур земли (Resources/Textures/Ground): повтор, анизотропия, карта нормалей и ARM в линейном цвете.</summary>
+    /// <summary>Импорт текстур земли и дорог (Resources/Textures): повтор, анизотропия, карта нормалей и ARM в линейном цвете.</summary>
     public class GroundTextureImport : AssetPostprocessor
     {
-        const string Folder = "Assets/LineOfFire/Resources/Textures/Ground/";
+        const string Folder = "Assets/LineOfFire/Resources/Textures/";
 
         void OnPreprocessTexture()
         {
