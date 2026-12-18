@@ -42,22 +42,19 @@
 
 ## Как запустить
 
-1. Установи [Unity Hub](https://unity.com/download) и через него **последнюю версию Unity 6 LTS**.
-2. В Unity Hub создай проект по шаблону **Universal 3D** (URP). Папку назови, например, `LineOfFire`.
-3. Закрой Unity и подключи этот репозиторий к папке проекта:
-   ```bash
-   cd путь/к/LineOfFire
-   git init -b main
-   git remote add origin https://github.com/Baxtior/3d-rts-game.git
-   git fetch origin
-   git checkout -f -B main origin/main
-   ```
-   Папка `Assets/LineOfFire` и файлы `.gitignore`, `README.md` появятся в проекте. Файлы шаблона Unity останутся на месте.
-4. Открой проект в Unity. Проверь в **Window → Package Manager**, что установлены пакеты **AI Navigation** и **Input System**. Если какого-то нет, установи его из Unity Registry.
-5. В меню выбери **Line of Fire → Create Test Battle Scene**. Сцена сохранится в `Assets/LineOfFire/Scenes/TestBattle.unity`.
-6. Нажми **Play**.
+Репозиторий — это готовый проект Unity: в корне лежат `Assets`, `Packages` и `ProjectSettings`.
 
-После первого открытия Unity создаст файлы `.meta` и `ProjectSettings/`. Их нужно закоммитить: `git add -A && git commit -m "Unity project files"`.
+1. Установи [Unity Hub](https://unity.com/download) и в нём **Unity 6.7 LTS** (проект настроен на 6000.7.1f1). Подойдёт и Unity 6.3 LTS или новее: Hub предложит открыть проект в твоей версии, соглашайся.
+2. Скачай проект:
+   - через git: `git clone https://github.com/Baxtior/3d-rts-game.git`;
+   - или ZIP: **Code → Download ZIP** на GitHub и распакуй. Внутри архива будет папка `3d-rts-game-main`.
+3. В Unity Hub нажми **Add → Add project from disk** и выбери папку, **в которой сразу лежат** `Assets`, `Packages` и `ProjectSettings`. После распаковки ZIP это обычно `3d-rts-game-main\3d-rts-game-main`.
+4. Открой проект. Первый запуск займёт несколько минут: Unity скачает пакеты (AI Navigation, Input System) и создаст служебные файлы.
+5. Если Unity спросит про новый Input System и перезапуск — нажми **Yes**. Игра работает с обоими вариантами ввода.
+6. Сцена тестового боя создастся и откроется сама. Если этого не произошло — меню **Line of Fire → Open Test Battle Scene**.
+7. Нажми **Play**.
+
+После первого открытия Unity создаст файлы `.meta`, `Packages/packages-lock.json` и остальные настройки в `ProjectSettings/`. Их нужно закоммитить.
 
 ## Устройство кода
 

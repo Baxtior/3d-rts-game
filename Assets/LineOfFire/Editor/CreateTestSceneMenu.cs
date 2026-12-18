@@ -8,19 +8,63 @@ using UnityEngine;
 namespace LineOfFire.EditorTools
 {
     /// <summary>
-    /// Меню "Line of Fire → Create Test Battle Scene": создаёт сцену с загрузчиком тестового боя,
-    /// сохраняет её и добавляет в Build Settings.
+    /// Сцена тестового боя. При первом открытии проекта создаётся и открывается сама,
+    /// так что остаётся только нажать Play. Пересоздать её можно через меню
+    /// "Line of Fire → Create Test Battle Scene".
     /// </summary>
+    [InitializeOnLoad]
     public static class CreateTestSceneMenu
     {
         const string SceneFolder = "Assets/LineOfFire/Scenes";
         const string ScenePath = SceneFolder + "/TestBattle.unity";
+        const string SessionKey = "LineOfFire.TestSceneChecked";
+
+        static CreateTestSceneMenu()
+        {
+            // Проверяем один раз за запуск редактора, после того как он полностью загрузился.
+            if (SessionState.GetBool(SessionKey, false)) return;
+            SessionState.SetBool(SessionKey, true);
+            EditorApplication.delayCall += OpenOrCreateOnFirstLaunch;
+        }
+
+        static void OpenOrCreateOnFirstLaunch()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+
+            bool exists = File.Exists(ScenePath);
+            if (!exists)
+            {
+                CreateScene();
+                return;
+            }
+
+            // Если открыта пустая безымянная сцена — открываем тестовый бой.
+            var active = EditorSceneManager.GetActiveScene();
+            if (string.IsNullOrEmpty(active.path) && !active.isDirty)
+                EditorSceneManager.OpenScene(ScenePath);
+        }
 
         [MenuItem("Line of Fire/Create Test Battle Scene")]
         static void CreateTestScene()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            CreateScene();
+        }
 
+        [MenuItem("Line of Fire/Open Test Battle Scene")]
+        static void OpenTestScene()
+        {
+            if (!File.Exists(ScenePath))
+            {
+                CreateTestScene();
+                return;
+            }
+            if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                EditorSceneManager.OpenScene(ScenePath);
+        }
+
+        static void CreateScene()
+        {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
             new GameObject("TestBattleBootstrap").AddComponent<TestBattleBootstrap>();
 
@@ -35,7 +79,7 @@ namespace LineOfFire.EditorTools
             }
 
             AssetDatabase.Refresh();
-            Debug.Log($"[Line of Fire] Сцена создана: {ScenePath}. Нажми Play.");
+            Debug.Log($"[Line of Fire] Сцена тестового боя готова: {ScenePath}. Нажми Play.");
         }
     }
 }
