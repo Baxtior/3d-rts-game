@@ -18,6 +18,9 @@ namespace LineOfFire.Units
         [Tooltip("Множитель урона по бронированной цели")] public float vsArmor = 0.02f;
         [Tooltip("Подавление цели за выстрел (из 100)")] public float suppression = 6f;
         public Color tracerColor = new Color(1f, 0.85f, 0.4f);
+        [Tooltip("Может сбивать дроны")] public bool antiAir;
+        [Tooltip("Камикадзе: выстрел — это подрыв самого юнита")] public bool kamikaze;
+        [Tooltip("Радиус осколков подрыва, м")] public float blastRadius;
 
         public WeaponStats Clone() => (WeaponStats)MemberwiseClone();
     }
@@ -38,6 +41,10 @@ namespace LineOfFire.Units
         [Tooltip("Медик: поднимает раненых своей стороны")] public bool isMedic;
         [Tooltip("Инженер: роет окопы")] public bool isEngineer;
         [Tooltip("Сколько пехотинцев везёт (0 — не транспорт)")] public int transportCapacity;
+        [Tooltip("Дрон: летает над картой, сбить его может только оружие ПВО")] public bool isDrone;
+        [Tooltip("Высота полёта дрона, м")] public float flightHeight;
+        [Tooltip("Заряд батареи дрона, с (0 — без ограничения)")] public float batterySeconds;
+        [Tooltip("Радиус РЭБ: глушит вражеские дроны (0 — нет)")] public float ewRadius;
         public float maxHealth = 100f;
         [Tooltip("Дальность обзора, м")] public float sightRange = 60f;
         [Tooltip("Высота глаз / прицела, м")] public float eyeHeight = 1.6f;
@@ -54,7 +61,7 @@ namespace LineOfFire.Units
         [Tooltip("Кого нанимает эта постройка (ключи)")] public string[] produces = Array.Empty<string>();
         [Tooltip("Что можно строить из этой постройки (ключи)")] public string[] builds = Array.Empty<string>();
 
-        public bool IsInfantry => !isVehicle && !isStructure;
+        public bool IsInfantry => !isVehicle && !isStructure && !isDrone;
         public bool HasWeapon => weapon != null && weapon.range > 0f;
     }
 
@@ -63,7 +70,8 @@ namespace LineOfFire.Units
     {
         /// <summary>Все ключи каталога.</summary>
         public static readonly string[] Keys =
-            { "rifleman", "mg", "at", "medic", "engineer", "apc", "tank", "truck", "hq", "barracks", "factory" };
+            { "rifleman", "mg", "at", "medic", "engineer", "apc", "tank", "truck", "recon_drone", "fpv", "ew",
+              "hq", "barracks", "factory" };
 
         /// <summary>Новое описание по ключу (каждый вызов — новый объект).</summary>
         public static UnitDefinition Get(string key)
@@ -78,6 +86,9 @@ namespace LineOfFire.Units
                 case "apc": return Apc;
                 case "tank": return Tank;
                 case "truck": return Truck;
+                case "recon_drone": return ReconDrone;
+                case "fpv": return FpvDrone;
+                case "ew": return EwStation;
                 case "hq": return Headquarters;
                 case "barracks": return Barracks;
                 case "factory": return Factory;
@@ -114,7 +125,7 @@ namespace LineOfFire.Units
             {
                 name = "Пулемёт", range = 70f, damage = 18f, burstSize = 8,
                 shotInterval = 0.09f, burstPause = 2.2f, accuracy = 0.35f, moveAccuracy = 0.15f, vsArmor = 0.05f,
-                suppression = 12f
+                suppression = 12f, antiAir = true
             }
         };
 
@@ -216,7 +227,7 @@ namespace LineOfFire.Units
             {
                 name = "Автоматическая пушка 30 мм", range = 80f, damage = 45f, burstSize = 3,
                 shotInterval = 0.3f, burstPause = 2.5f, accuracy = 0.45f, moveAccuracy = 0.8f, vsArmor = 0.6f,
-                suppression = 22f,
+                suppression = 22f, antiAir = true,
                 tracerColor = new Color(1f, 0.55f, 0.2f)
             }
         };
@@ -237,6 +248,76 @@ namespace LineOfFire.Units
             weapon = NoWeapon
         };
 
+        // ---------- Дроны и РЭБ ----------
+
+        /// <summary>
+        /// Разведдрон: безоружный, летит высоко и видит поверх домов. Сбить его могут только пулемёты
+        /// и пушки БТР, а заглушить — станция РЭБ. Батарея садится, и дрон падает.
+        /// </summary>
+        public static UnitDefinition ReconDrone => new UnitDefinition
+        {
+            key = "recon_drone",
+            displayName = "Разведдрон",
+            isDrone = true,
+            costSupply = 120, buildTime = 15f,
+            maxHealth = 60f,
+            sightRange = 70f, // плюс бонус высоты
+            eyeHeight = 0.3f,
+            flightHeight = 22f,
+            batterySeconds = 150f,
+            speed = 14f,
+            radius = 0.6f,
+            height = 0.5f,
+            weapon = NoWeapon
+        };
+
+        /// <summary>
+        /// FPV-дрон камикадзе: летит низко, сам находит вражескую технику и взрывается на ней.
+        /// Дешёвый ответ на танк, но беззащитен перед пулемётом и РЭБ.
+        /// </summary>
+        public static UnitDefinition FpvDrone => new UnitDefinition
+        {
+            key = "fpv",
+            displayName = "FPV-дрон",
+            isDrone = true,
+            costSupply = 60, buildTime = 8f,
+            maxHealth = 30f,
+            sightRange = 45f,
+            eyeHeight = 0.2f,
+            flightHeight = 6f,
+            batterySeconds = 90f,
+            speed = 18f,
+            radius = 0.4f,
+            height = 0.4f,
+            weapon = new WeaponStats
+            {
+                name = "Заряд", range = 9f, // дрон на высоте 6 м: 9 м до цели — это почти над ней
+                damage = 90f, burstSize = 1,
+                shotInterval = 0.1f, burstPause = 1f, accuracy = 0.85f, moveAccuracy = 1f,
+                vsArmor = 4f, // 90 × 4 = 360 по броне, в корму ещё больше
+                suppression = 40f, kamikaze = true, blastRadius = 5f,
+                tracerColor = new Color(1f, 0.6f, 0.2f)
+            }
+        };
+
+        /// <summary>Станция РЭБ на шасси грузовика: глушит вражеские дроны в радиусе, сама безоружна.</summary>
+        public static UnitDefinition EwStation => new UnitDefinition
+        {
+            key = "ew",
+            displayName = "Станция РЭБ",
+            isVehicle = true,
+            isArmored = true,
+            costSupply = 300, costFuel = 60, buildTime = 25f,
+            maxHealth = 450f,
+            sightRange = 45f,
+            eyeHeight = 2.6f,
+            speed = 7f,
+            radius = 1.6f,
+            height = 2.8f,
+            ewRadius = 60f,
+            weapon = NoWeapon
+        };
+
         // ---------- Постройки ----------
 
         public static UnitDefinition Headquarters => new UnitDefinition
@@ -250,7 +331,7 @@ namespace LineOfFire.Units
             eyeHeight = 5f,
             buildTime = 60f,
             footprint = new Vector3(14f, 6f, 12f),
-            produces = new[] { "truck" },
+            produces = new[] { "truck", "recon_drone" },
             builds = new[] { "barracks", "factory" },
             weapon = NoWeapon
         };
@@ -266,7 +347,7 @@ namespace LineOfFire.Units
             sightRange = 35f,
             eyeHeight = 4f,
             footprint = new Vector3(12f, 4.5f, 8f),
-            produces = new[] { "rifleman", "mg", "at", "medic", "engineer" },
+            produces = new[] { "rifleman", "mg", "at", "medic", "engineer", "fpv" },
             weapon = NoWeapon
         };
 
@@ -281,7 +362,7 @@ namespace LineOfFire.Units
             sightRange = 35f,
             eyeHeight = 6f,
             footprint = new Vector3(16f, 7f, 14f),
-            produces = new[] { "apc", "tank" },
+            produces = new[] { "apc", "tank", "ew" },
             weapon = NoWeapon
         };
     }

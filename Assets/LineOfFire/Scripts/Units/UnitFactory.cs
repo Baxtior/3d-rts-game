@@ -28,6 +28,7 @@ namespace LineOfFire.Units
             root.transform.rotation = Quaternion.LookRotation(facing);
 
             Transform body = def.isStructure ? BuildStructureVisual(root, def, color)
+                           : def.isDrone ? BuildDroneVisual(root, def, color)
                            : def.isVehicle ? BuildVehicleVisual(root, def, color)
                            : BuildInfantryVisual(root, def, color);
 
@@ -42,8 +43,9 @@ namespace LineOfFire.Units
             else
             {
                 var col = root.AddComponent<CapsuleCollider>();
-                col.radius = def.isVehicle ? 2f : 0.45f;
-                col.height = def.isVehicle ? 2.4f : def.height;
+                // Дрон маленький: коллайдер побольше, чтобы по нему было легко кликнуть.
+                col.radius = def.isVehicle ? 2f : def.isDrone ? 1.2f : 0.45f;
+                col.height = def.isVehicle ? 2.4f : def.isDrone ? 2.4f : def.height;
                 col.center = new Vector3(0f, col.height / 2f, 0f);
             }
 
@@ -53,7 +55,7 @@ namespace LineOfFire.Units
             Object.DestroyImmediate(ring.GetComponent<Collider>());
             ring.transform.SetParent(root.transform, false);
             float ringSize = def.isStructure ? Mathf.Max(def.footprint.x, def.footprint.z) * 1.25f
-                           : def.isVehicle ? 7f : 1.3f;
+                           : def.isVehicle ? 7f : def.isDrone ? 2.6f : 1.3f;
             ring.transform.localScale = new Vector3(ringSize, 0.02f, ringSize);
             ring.transform.localPosition = new Vector3(0f, 0.03f, 0f);
             Paint(ring, SelectionColor);
@@ -164,6 +166,32 @@ namespace LineOfFire.Units
                 cab.transform.localPosition = new Vector3(0f, 1f, 2.9f);
                 Paint(cab, color);
             }
+            else if (def.ewRadius > 0f)
+            {
+                // Станция РЭБ: кузов-фургон, мачта с антеннами и полупрозрачный круг зоны подавления.
+                body.transform.localScale = new Vector3(2.4f, 2.8f, 6f);
+                body.transform.localPosition = new Vector3(0f, 1.4f, 0f);
+                Paint(body, color);
+
+                GameObject mast = Primitive(PrimitiveType.Cylinder, "Mast", root.transform);
+                mast.transform.localScale = new Vector3(0.15f, 1.8f, 0.15f);
+                mast.transform.localPosition = new Vector3(0f, 4.6f, -1.5f);
+                Paint(mast, new Color(0.2f, 0.2f, 0.2f));
+                for (int i = 0; i < 3; i++)
+                {
+                    GameObject bar = Primitive(PrimitiveType.Cube, "Antenna", root.transform);
+                    bar.transform.localScale = new Vector3(1.6f - i * 0.4f, 0.08f, 0.08f);
+                    bar.transform.localPosition = new Vector3(0f, 5.2f + i * 0.6f, -1.5f);
+                    Paint(bar, new Color(0.2f, 0.2f, 0.2f));
+                }
+
+                GameObject zone = Primitive(PrimitiveType.Cylinder, "EwZone", root.transform);
+                zone.transform.localScale = new Vector3(def.ewRadius * 2f, 0.01f, def.ewRadius * 2f);
+                zone.transform.localPosition = new Vector3(0f, 0.08f, 0f);
+                zone.GetComponent<Renderer>().sharedMaterial =
+                    Materials.GetTransparent(new Color(0.6f, 0.3f, 1f, 0.12f));
+                zone.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
             else if (def.key == "tank")
             {
                 // Низкий широкий корпус, башня и длинный ствол.
@@ -187,6 +215,50 @@ namespace LineOfFire.Units
                 body.transform.localScale = new Vector3(2.6f, 2.2f, 6.5f);
                 body.transform.localPosition = new Vector3(0f, 1.1f, 0f);
                 Paint(body, color);
+            }
+            return body.transform;
+        }
+
+        /// <summary>Дрон: корпус в цвете игрока и четыре винта на лучах. FPV — меньше и с зарядом снизу.</summary>
+        static Transform BuildDroneVisual(GameObject root, UnitDefinition def, Color color)
+        {
+            bool fpv = def.weapon.kamikaze;
+            float size = fpv ? 0.8f : 1.2f;
+            GameObject body = Primitive(PrimitiveType.Cube, "Body", root.transform);
+            body.transform.localScale = new Vector3(size * 0.5f, size * 0.25f, size * 0.7f);
+            body.transform.localPosition = Vector3.zero;
+            Paint(body, color);
+
+            for (int i = 0; i < 4; i++)
+            {
+                float angle = 45f + i * 90f;
+                Vector3 dir = Quaternion.Euler(0f, angle, 0f) * Vector3.forward;
+                GameObject arm = Primitive(PrimitiveType.Cube, "Arm", root.transform);
+                arm.transform.localRotation = Quaternion.Euler(0f, angle, 0f);
+                arm.transform.localScale = new Vector3(0.08f, 0.06f, size * 0.9f);
+                arm.transform.localPosition = dir * size * 0.45f;
+                Paint(arm, new Color(0.15f, 0.15f, 0.15f));
+
+                GameObject rotor = Primitive(PrimitiveType.Cylinder, "Rotor", root.transform);
+                rotor.transform.localScale = new Vector3(size * 0.55f, 0.01f, size * 0.55f);
+                rotor.transform.localPosition = dir * size * 0.9f + Vector3.up * 0.08f;
+                Paint(rotor, new Color(0.35f, 0.35f, 0.35f));
+            }
+
+            if (fpv)
+            {
+                GameObject charge = Primitive(PrimitiveType.Cylinder, "Charge", root.transform);
+                charge.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                charge.transform.localScale = new Vector3(0.18f, 0.35f, 0.18f);
+                charge.transform.localPosition = new Vector3(0f, -0.15f, 0.2f);
+                Paint(charge, new Color(0.3f, 0.35f, 0.2f));
+            }
+            else
+            {
+                GameObject cam = Primitive(PrimitiveType.Sphere, "Camera", root.transform);
+                cam.transform.localScale = Vector3.one * 0.25f;
+                cam.transform.localPosition = new Vector3(0f, -0.18f, 0.25f);
+                Paint(cam, new Color(0.1f, 0.1f, 0.12f));
             }
             return body.transform;
         }

@@ -80,6 +80,17 @@ namespace LineOfFire.UI
                 bool damaged = u.Health < u.MaxHealth;
                 bool suppressed = u.Suppression > 5f;
                 bool treating = u.Brain != null && u.Brain.CurrentActivity == UnitBrain.Activity.Treating;
+
+                // Дрон: свой заряд батареи виден всегда, заглушённый РЭБ дрон помечен.
+                if (u.IsDrone)
+                {
+                    if (own && u.Definition.batterySeconds > 0f)
+                        DrawBar(UIScale.R(x, y - 6f, width, 3f), u.BatteryFraction,
+                                u.BatteryFraction < 0.25f ? new Color(1f, 0.35f, 0.2f) : new Color(0.3f, 0.8f, 1f));
+                    if (u.IsJammed)
+                        UIScale.Label(UIScale.R(sp.x - 40f, y - 26f, 80f, 20f), "РЭБ", woundStyle);
+                }
+
                 if (!u.IsSelected && !damaged && !suppressed && !treating) continue;
 
                 // Здоровье

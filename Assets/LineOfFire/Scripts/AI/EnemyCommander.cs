@@ -279,10 +279,29 @@ namespace LineOfFire.AI
                 var bq = barracks.GetComponent<ProductionQueue>();
                 if (bq != null && bq.Queue.Count < 2 && ArmySize() + bq.Queue.Count < settings.ArmyCap)
                 {
-                    string key = InfantryCycle[cycleIndex % InfantryCycle.Length];
-                    if (CommandBus.Issue(new ProduceCommand(playerId, barracks.Id, key))) cycleIndex++;
+                    // Увидели вражескую технику — добавляем пару FPV-дронов: они сами найдут её и взорвут.
+                    if (EnemyArmorSpotted() && CountOwn(u => u.Definition.key == "fpv") + QueuedCount(barracks, "fpv") < 2)
+                    {
+                        CommandBus.Issue(new ProduceCommand(playerId, barracks.Id, "fpv"));
+                    }
+                    else
+                    {
+                        string key = InfantryCycle[cycleIndex % InfantryCycle.Length];
+                        if (CommandBus.Issue(new ProduceCommand(playerId, barracks.Id, key))) cycleIndex++;
+                    }
                 }
             }
+        }
+
+        /// <summary>ИИ видит хотя бы одну бронированную машину противника (честно, через туман войны).</summary>
+        bool EnemyArmorSpotted()
+        {
+            foreach (Unit u in Unit.All)
+            {
+                if (u.OwnerId == playerId || !u.IsAlive || !u.Definition.isVehicle || !u.IsArmored) continue;
+                if (global::LineOfFire.Visibility.VisibilitySystem.IsVisibleTo(playerId, u)) return true;
+            }
+            return false;
         }
 
         /// <summary>Находит своё здание и запоминает момент, когда оно было разрушено.</summary>

@@ -12,7 +12,7 @@ namespace LineOfFire.Network
     /// <summary>Версия сетевого протокола: у хоста и клиента должна совпадать.</summary>
     public static class NetProtocolInfo
     {
-        public const int Version = 2;
+        public const int Version = 3;
     }
 
     /// <summary>Формат данных, общий для хоста и клиента.</summary>

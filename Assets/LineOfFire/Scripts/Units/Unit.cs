@@ -36,6 +36,9 @@ namespace LineOfFire.Units
         const float SuppressionDecayPerSecond = 18f;
         const float BleedOutSeconds = 60f;
         const float WoundChance = 0.75f;
+        /// <summary>Урон в секунду заглушённому дрону: без связи он теряет управление и падает.</summary>
+        const float JamDamagePerSecond = 20f;
+        const float JamTickInterval = 0.25f;
 
         static int nextId = 1;
 
@@ -141,8 +144,61 @@ namespace LineOfFire.Units
         /// <summary>Юнит может стрелять и наблюдать.</summary>
         public bool CanShoot => IsAlive && IsConstructed && definition.HasWeapon
                                 && (container == null || container.OccupantsCanShoot)
-                                && (modules == null || modules.CanFire);
-        public bool CanObserve => IsAlive && (container == null || container.OccupantsCanShoot);
+                                && (modules == null || modules.CanFire) && !IsJammed;
+        public bool CanObserve => IsAlive && (container == null || container.OccupantsCanShoot) && !IsJammed;
+
+        // ---------- Дроны и РЭБ ----------
+
+        public bool IsDrone => definition.isDrone;
+        /// <summary>Остаток заряда батареи дрона, с.</summary>
+        public float Battery { get; private set; }
+        public float BatteryFraction => definition.batterySeconds > 0f ? Battery / definition.batterySeconds : 1f;
+        float jammedUntil = -100f;
+        float ewTimer;
+        /// <summary>Дрон заглушён РЭБ: не видит, не атакует, не слушается приказов.</summary>
+        public bool IsJammed => IsDrone && Time.time < jammedUntil;
+
+        /// <summary>РЭБ глушит дрон на время duration.</summary>
+        public void Jam(float duration)
+        {
+            if (!IsDrone || IsDead) return;
+            if (!IsJammed) Stop(); // связь потеряна — дрон зависает на месте
+            jammedUntil = Mathf.Max(jammedUntil, Time.time + duration);
+        }
+
+        /// <summary>FPV-дрон взорвался на цели.</summary>
+        public void Detonate() => Die();
+
+        /// <summary>Станция РЭБ: глушит все вражеские дроны в радиусе.</summary>
+        void UpdateEw(float dt)
+        {
+            ewTimer -= dt;
+            if (ewTimer > 0f) return;
+            ewTimer = JamTickInterval;
+            float r = definition.ewRadius;
+            foreach (Unit u in all)
+            {
+                if (!u.IsDrone || u.IsDead || !IsEnemyOf(u)) continue;
+                Vector3 d = u.transform.position - transform.position;
+                d.y = 0f;
+                if (d.sqrMagnitude <= r * r) u.Jam(JamTickInterval * 2f);
+            }
+        }
+
+        void UpdateDrone(float dt)
+        {
+            if (definition.batterySeconds > 0f)
+            {
+                Battery -= dt;
+                if (Battery <= 0f)
+                {
+                    Battery = 0f;
+                    Die();
+                    return;
+                }
+            }
+            if (IsJammed) TakeDamage(JamDamagePerSecond * dt, null);
+        }
         public UnitCombat Combat => combat;
         public UnitBrain Brain => brain;
         public bool IsMoving => AgentReady && agent.velocity.sqrMagnitude > 0.25f;
@@ -190,6 +246,16 @@ namespace LineOfFire.Units
             agent.angularSpeed = def.isVehicle ? 120f : 720f;
             agent.stoppingDistance = 0.2f;
             agent.avoidancePriority = def.isVehicle ? 30 : 50;
+            if (def.isDrone)
+            {
+                // Дрон летит над навигационной сеткой: тот же поиск пути, но на высоте и без толкотни с пехотой.
+                agent.baseOffset = def.flightHeight;
+                agent.obstacleAvoidanceType = ObstacleAvoidanceType.NoObstacleAvoidance;
+                agent.acceleration = 30f;
+                agent.angularSpeed = 540f;
+                agent.stoppingDistance = 1f;
+            }
+            Battery = def.batterySeconds;
 
             combat = GetComponent<UnitCombat>();
             if (combat == null) combat = gameObject.AddComponent<UnitCombat>();
@@ -276,6 +342,13 @@ namespace LineOfFire.Units
                 UpdateConstruction(dt);
                 return;
             }
+
+            if (IsDrone)
+            {
+                UpdateDrone(dt);
+                if (IsDead) return;
+            }
+            if (definition.ewRadius > 0f) UpdateEw(dt);
 
             if (Suppression > 0f && Time.time - lastSuppressedTime > SuppressionDecayDelay)
                 Suppression = Mathf.Max(0f, Suppression - SuppressionDecayPerSecond * dt);
@@ -386,6 +459,8 @@ namespace LineOfFire.Units
             if (transport != null) transport.EjectAll(LastAttacker);
             if (definition.isVehicle) global::LineOfFire.Combat.Wreck.Spawn(this);
             else if (IsStructure) global::LineOfFire.Combat.Wreck.SpawnRuins(this);
+            else if (IsDrone && renderVisible)
+                global::LineOfFire.Combat.Explosion.Spawn(transform.position, definition.weapon.kamikaze ? 7f : 2.5f);
             Died?.Invoke(this);
             Destroy(gameObject);
         }
@@ -431,6 +506,8 @@ namespace LineOfFire.Units
             if (container != null) container.Exit(this, transform.position);
             if (definition.isVehicle) global::LineOfFire.Combat.Wreck.Spawn(this);
             else if (IsStructure) global::LineOfFire.Combat.Wreck.SpawnRuins(this);
+            else if (IsDrone && renderVisible)
+                global::LineOfFire.Combat.Explosion.Spawn(transform.position, definition.weapon.kamikaze ? 7f : 2.5f);
             Died?.Invoke(this);
             Destroy(gameObject);
         }
@@ -439,6 +516,10 @@ namespace LineOfFire.Units
         void UpdatePuppet(float dt)
         {
             if (IsDead) return;
+            // Батарею клиент считает сам — только для полоски заряда, падение дрона пришлёт хост.
+            if (IsDrone && Battery > 0f) Battery = Mathf.Max(0f, Battery - dt);
+            // РЭБ клиент тоже считает сам: заглушённые дроны ничего не видят и помечены над головой.
+            if (definition.ewRadius > 0f) UpdateEw(dt);
             if (hasNetState && container == null)
             {
                 float k = 1f - Mathf.Exp(-12f * dt);
@@ -552,7 +633,7 @@ namespace LineOfFire.Units
         /// <summary>Идти в точку. Если точка вне навигационной сетки, берётся ближайшая допустимая.</summary>
         public bool MoveTo(Vector3 destination)
         {
-            if (IsWounded || IsDead) return false;
+            if (IsWounded || IsDead || IsJammed) return false;
             if (!AgentReady) return false;
             if (NavMesh.SamplePosition(destination, out NavMeshHit hit, 6f, NavMesh.AllAreas))
             {

@@ -15,6 +15,10 @@ namespace LineOfFire.Units
     {
         const float RetargetInterval = 0.25f;
         const float RepathInterval = 0.5f;
+        /// <summary>Шанс попасть в дрон — вдвое ниже, чем в пехотинца.</summary>
+        const float DroneHitFactor = 0.5f;
+        /// <summary>FPV-дрон на ходу сворачивает на технику ближе этого расстояния.</summary>
+        const float KamikazeDivertRange = 30f;
         const float TracerDuration = 0.06f;
 
         [SerializeField] WeaponStats weapon = new WeaponStats();
@@ -101,6 +105,7 @@ namespace LineOfFire.Units
                 currentTarget = forcedTarget != null && CanEngage(forcedTarget) ? forcedTarget : FindBestTarget();
             }
 
+            if (weapon.kamikaze && forcedTarget == null && retargetTimer == RetargetInterval) HuntForTarget();
             if (forcedTarget != null) UpdateAttackOrder(dt);
 
             if (currentTarget != null)
@@ -112,9 +117,17 @@ namespace LineOfFire.Units
 
         // ---------- Выбор цели ----------
 
+        /// <summary>По этой цели наше оружие вообще может работать (дроны — только ПВО).</summary>
+        bool CanTarget(Unit target)
+        {
+            if (target.IsDrone) return weapon.antiAir;
+            // Камикадзе не тратим на постройки, если их не указали приказом.
+            return true;
+        }
+
         bool CanEngage(Unit target)
         {
-            if (target == null || !target.IsTargetable) return false;
+            if (target == null || !target.IsTargetable || !CanTarget(target)) return false;
             float range = weapon.range;
             if ((target.transform.position - transform.position).sqrMagnitude > range * range) return false;
             if (!VisibilitySystem.IsVisibleTo(self.OwnerId, target)) return false;
@@ -129,7 +142,7 @@ namespace LineOfFire.Units
 
             foreach (Unit other in Unit.All)
             {
-                if (!self.IsEnemyOf(other) || !other.IsTargetable) continue;
+                if (!self.IsEnemyOf(other) || !other.IsTargetable || !CanTarget(other)) continue;
                 float d = (other.transform.position - transform.position).sqrMagnitude;
                 if (d > rangeSqr) continue;
                 if (!VisibilitySystem.IsVisibleTo(self.OwnerId, other)) continue;
@@ -142,6 +155,9 @@ namespace LineOfFire.Units
                 if (antiArmor) score *= other.IsArmored ? 0.2f : 2f;
                 // Безоружные цели (постройки, грузовики) — только когда больше стрелять не в кого.
                 if (!other.Definition.HasWeapon) score *= 6f;
+                // ПВО в первую очередь сбивает дроны: они наводят огонь и охотятся за техникой.
+                if (other.IsDrone) score *= 0.5f;
+                if (weapon.kamikaze && other.IsStructure) continue;
                 if (score >= bestScore) continue;
                 if (!LineOfSight.Check(self, other)) continue;
 
@@ -149,6 +165,34 @@ namespace LineOfFire.Units
                 bestScore = score;
             }
             return best;
+        }
+
+        /// <summary>
+        /// FPV-дрон сам ищет цель: когда стоит — всё, что видит, на ходу — только технику поблизости.
+        /// Техника в приоритете: ради неё дрон и покупали.
+        /// </summary>
+        void HuntForTarget()
+        {
+            float radius = self.IsMoving ? KamikazeDivertRange : self.SightRange;
+            Unit best = null;
+            float bestScore = float.MaxValue;
+            foreach (Unit other in Unit.All)
+            {
+                if (!self.IsEnemyOf(other) || !other.IsTargetable || other.IsStructure || other.IsDrone) continue;
+                if (self.IsMoving && !other.Definition.isVehicle) continue;
+                Vector3 delta = other.transform.position - transform.position;
+                delta.y = 0f;
+                float d = delta.sqrMagnitude;
+                if (d > radius * radius) continue;
+                if (!VisibilitySystem.IsVisibleTo(self.OwnerId, other)) continue;
+                float score = d * (other.Definition.isVehicle ? 0.1f : 1f);
+                if (score < bestScore)
+                {
+                    best = other;
+                    bestScore = score;
+                }
+            }
+            if (best != null) OrderAttack(best);
         }
 
         void UpdateAttackOrder(float dt)
@@ -197,6 +241,12 @@ namespace LineOfFire.Units
 
         void Fire(Unit target)
         {
+            if (weapon.kamikaze)
+            {
+                Detonate(target);
+                return;
+            }
+
             float chance = ComputeHitChance(target);
             LastHitChance = chance;
             bool hit = SimRandom.Chance(chance);
@@ -225,6 +275,58 @@ namespace LineOfFire.Units
         }
 
         /// <summary>
+        /// Подрыв FPV-дрона: прямое попадание по цели (по броне — с учётом стороны),
+        /// осколки по пехоте вокруг, подавление. Сам дрон погибает.
+        /// </summary>
+        void Detonate(Unit target)
+        {
+            bool hit = SimRandom.Chance(ComputeHitChance(target));
+            Vector3 from = self.EyePosition;
+            Vector3 blast = target.transform.position + Vector3.up * 0.8f;
+            if (!hit)
+            {
+                Vector3 side = Vector3.Cross(Vector3.up, (blast - from).normalized);
+                blast += side * (SimRandom.Value() * 6f - 3f);
+            }
+            ShowTracer(from, blast);
+            Fired?.Invoke(self, from, blast);
+            ApplySuppression(target);
+
+            if (hit)
+            {
+                float damage = weapon.damage;
+                if (target.IsArmored)
+                    damage *= weapon.vsArmor * VehicleModules.ArmorFacingMultiplier(target, transform.position);
+                target.TakeDamage(damage, self);
+                if (target.Modules != null && !target.IsDead) target.Modules.OnHit(damage);
+            }
+
+            // Осколки: только по пехоте рядом с точкой взрыва, слабее к краю.
+            float r = weapon.blastRadius;
+            if (r > 0f)
+            {
+                var victims = new System.Collections.Generic.List<Unit>();
+                foreach (Unit u in Unit.All)
+                {
+                    if (u == self || (hit && u == target) || !u.IsTargetable || !u.IsInfantry) continue;
+                    Vector3 delta = u.transform.position - blast;
+                    delta.y = 0f;
+                    if (delta.sqrMagnitude <= r * r) victims.Add(u);
+                }
+                foreach (Unit u in victims)
+                {
+                    Vector3 delta = u.transform.position - blast;
+                    delta.y = 0f;
+                    float falloff = 1f - Mathf.Clamp01(delta.magnitude / r) * 0.7f;
+                    // В окопе от осколков сбоку защищает бруствер.
+                    float cover = CoverObject.GetProtection(u, blast + Vector3.up * 3f);
+                    u.TakeDamage(weapon.damage * 0.7f * falloff * (1f - cover * 0.5f), self);
+                }
+            }
+            self.Detonate();
+        }
+
+        /// <summary>
         /// Каждый выстрел, даже мимо, прижимает цель и бойцов рядом с ней.
         /// За укрытием подавление вдвое слабее.
         /// </summary>
@@ -246,6 +348,12 @@ namespace LineOfFire.Units
 
         public float ComputeHitChance(Unit target)
         {
+            if (weapon.kamikaze)
+            {
+                // FPV-дрон наводится до конца: укрытие почти не спасает, спасает только движение.
+                float k = weapon.accuracy * (target.IsMoving ? 0.8f : 1f);
+                return Mathf.Clamp(k, 0.05f, 0.95f);
+            }
             float distance = Vector3.Distance(transform.position, target.transform.position);
             float chance = weapon.accuracy;
 
@@ -255,6 +363,8 @@ namespace LineOfFire.Units
             chance *= self.AccuracyFactor;
             if (target.IsMoving) chance *= 0.85f;
             // Технику проще поразить, чем пехоту.
+            if (target.IsDrone)
+                return Mathf.Clamp(chance * DroneHitFactor, 0.02f, 0.95f); // у дрона укрытий нет, но он мал
             if (!target.IsInfantry) chance *= 1.6f; // технику и здания проще поразить
 
             chance *= 1f - CoverObject.GetProtection(target, self.EyePosition);
