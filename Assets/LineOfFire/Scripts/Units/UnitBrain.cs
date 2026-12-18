@@ -86,6 +86,21 @@ namespace LineOfFire.Units
         float lastDangerTime = -100f;
         const float DangerMemory = 4f;
 
+        // Тактика (этап 2): позиция, которую боец держит, отход, смена позиции, перебежки.
+        const float TacticalInterval = 1f;
+        /// <summary>Без приказа боец не уходит от своей позиции дальше этого (кроме отхода).</summary>
+        const float PostLeash = 25f;
+        const float RetreatCooldown = 12f;
+        const float RepositionCooldown = 6f;
+        const float BoundStep = 14f;
+        Vector3 post;
+        float tacticalTimer;
+        float retreatCooldown;
+        float repositionCooldown;
+        float boundWait;
+        bool retreating;
+        bool bounding;
+
         float dodgeCheckTimer;
         float dodgeTime;
         Activity activityBeforeDodge;
@@ -103,7 +118,12 @@ namespace LineOfFire.Units
             thinkTimer = SimRandom.Value() * ThinkInterval;
         }
 
-        void Start() => defaultFacing = transform.forward;
+        void Start()
+        {
+            defaultFacing = transform.forward;
+            post = transform.position;
+            if (self.IsInfantry) self.Combat.BrainHandlesApproach = true;
+        }
 
         void OnDisable()
         {
@@ -122,6 +142,7 @@ namespace LineOfFire.Units
             ReleaseCover();
             ReleasePatient();
             orderDestination = destination;
+            post = destination;
             facing.y = 0f;
             if (facing.sqrMagnitude > 0.01f) orderFacing = facing.normalized;
             defaultFacing = orderFacing;
@@ -221,6 +242,9 @@ namespace LineOfFire.Units
 
             float dt = Time.deltaTime;
             searchCooldown -= dt;
+            retreatCooldown -= dt;
+            repositionCooldown -= dt;
+            boundWait -= dt;
 
             // В здании или машине: укрытия не ищем, стрельбой занимается UnitCombat.
             if (self.IsInside)
@@ -290,6 +314,10 @@ namespace LineOfFire.Units
                         }
                         activity = Activity.InCover;
                         recheckTimer = RecheckCoverInterval;
+                        // После перебежки — пару секунд огня из нового укрытия, потом дальше.
+                        if (bounding) boundWait = 1.5f + SimRandom.Value() * 1.5f;
+                        bounding = false;
+                        retreating = false;
                     }
                     else if (coverMoveTime > coverMoveLimit)
                     {
@@ -319,6 +347,7 @@ namespace LineOfFire.Units
                         }
                         return;
                     }
+                    if (TacticalUpdate(dt)) return;
                     recheckTimer -= dt;
                     if (recheckTimer <= 0f)
                     {
@@ -334,13 +363,190 @@ namespace LineOfFire.Units
             if (thinkTimer > 0f) return;
             thinkTimer = ThinkInterval;
 
-            // Сближается с целью по приказу атаки — не мешаем.
+            // Сближается с целью по приказу атаки (техника) — не мешаем.
             if (self.Combat.IsChasing) return;
+            if (self.IsInfantry)
+            {
+                tacticalTimer = 0f; // в Idle решаем сразу
+                if (TacticalUpdate(dt)) return;
+            }
 
             bool underFire = Time.time - self.LastAttackedTime < 3f || self.Suppression > 10f;
             float radius = self.Combat.ForcedTarget != null ? AttackCoverRadius
                          : underFire ? UnderFireCoverRadius : IdleCoverRadius;
             TrySeekCover(transform.position, radius);
+        }
+
+        // ---------- Тактика ----------
+
+        /// <summary>
+        /// Решения бойца без приказа игрока (раз в секунду). Возвращает true, если боец начал что-то делать.
+        /// По приказу атаки — сближение перебежками. Иначе: отход, если ранен, прижат в чистом поле
+        /// или врагов втрое больше; смена укрытия, если из своего не достать ни одного врага.
+        /// </summary>
+        bool TacticalUpdate(float dt)
+        {
+            tacticalTimer -= dt;
+            if (tacticalTimer > 0f) return false;
+            tacticalTimer = TacticalInterval * (0.8f + 0.4f * SimRandom.Value());
+
+            Unit forced = self.Combat.ForcedTarget;
+            if (forced != null) return UpdateBounding(forced);
+
+            Unit enemy = NearestVisibleEnemy(out float enemyDistance);
+            if (enemy == null) return false;
+            bool danger = Time.time - lastDangerTime < DangerMemory;
+
+            // 1. Отход.
+            if (danger && retreatCooldown <= 0f)
+            {
+                bool hurt = self.Health < self.MaxHealth * 0.35f;
+                int enemies = CountVisibleEnemies(40f);
+                int friends = CountFriends(25f);
+                bool overwhelmed = enemies >= 3 && enemies >= (friends + 1) * 3;
+                float protection = CoverObject.GetProtection(transform.position, enemy.EyePosition);
+                bool pinnedInOpen = self.SuppressionState != SuppressionState.Normal && protection < 0.15f;
+                if ((hurt || overwhelmed || pinnedInOpen) && TryRetreat(enemy)) return true;
+            }
+
+            // 2. Смена позиции: враг рядом, а стрелять не в кого (укрытие «слепое» или враг за домом).
+            float range = self.Definition.weapon.range;
+            if (self.Combat.CurrentTarget == null && enemyDistance < range + 15f && repositionCooldown <= 0f &&
+                self.SuppressionState != SuppressionState.Suppressed)
+            {
+                repositionCooldown = RepositionCooldown;
+                CleanBadCover();
+                CoverPoint best = CoverPoints.FindBest(self, transform.position, 12f, enemy.EyePosition, enemy,
+                    p => badCover.ContainsKey(p) || (p.Position - post).sqrMagnitude > PostLeash * PostLeash);
+                if (best != null && best != cover) return OccupyCover(best);
+            }
+            return false;
+        }
+
+        /// <summary>Отход: укрытие в 10–30 м в сторону от врага. Туда же переносится позиция бойца.</summary>
+        bool TryRetreat(Unit enemy)
+        {
+            retreatCooldown = RetreatCooldown;
+            Vector3 away = transform.position - enemy.transform.position;
+            away.y = 0f;
+            if (away.sqrMagnitude < 0.01f) return false;
+            away.Normalize();
+            CleanBadCover();
+            Vector3 pos = transform.position;
+            CoverPoint best = CoverPoints.FindBest(self, pos + away * 18f, 14f, enemy.EyePosition, null,
+                p => badCover.ContainsKey(p) || (p.Position - pos).sqrMagnitude < 8f * 8f);
+            if (best == null) return false;
+            post = best.Position;
+            if (!OccupyCover(best)) return false;
+            retreating = true;
+            return true;
+        }
+
+        /// <summary>
+        /// Сближение по приказу атаки: перебежка к укрытию, которое ближе к цели хотя бы на 5 м;
+        /// после перебежки — пауза с огнём. Нет укрытий — короткий рывок пригнувшись прямо к цели.
+        /// Как только цель можно обстреливать — боец занимает укрытие рядом и стреляет.
+        /// </summary>
+        bool UpdateBounding(Unit target)
+        {
+            if (boundWait > 0f) return false;
+            Vector3 pos = transform.position;
+            Vector3 tp = target.transform.position;
+            Vector3 toward = tp - pos;
+            toward.y = 0f;
+            float d = toward.magnitude;
+            if (d < 0.1f) return false;
+            toward /= d;
+
+            if (self.Combat.CurrentTarget == target)
+            {
+                // Уже стреляем по цели: если не в укрытии — найти укрытие рядом, не теряя её из виду.
+                if (activity == Activity.InCover) return false;
+                TrySeekCover(pos, AttackCoverRadius);
+                return activity != Activity.Idle;
+            }
+
+            float minDistance = d - 5f;
+            CleanBadCover();
+            CoverPoint best = CoverPoints.FindBest(self, pos + toward * BoundStep, BoundStep * 0.7f, target.EyePosition, null,
+                p => badCover.ContainsKey(p) || (p.Position - tp).sqrMagnitude > minDistance * minDistance);
+            if (best != null && best != cover)
+            {
+                if (!OccupyCover(best)) return false;
+                bounding = true;
+                post = best.Position;
+                return true;
+            }
+
+            // Укрытий по пути нет — рывок на несколько метров, дальше снова ищем.
+            ReleaseCover();
+            float step = Mathf.Min(BoundStep * 0.7f, Mathf.Max(3f, d - self.Definition.weapon.range * 0.8f));
+            orderDestination = pos + toward * step;
+            if (!self.MoveTo(orderDestination)) return false;
+            activity = Activity.MovingByOrder;
+            post = orderDestination;
+            boundWait = 1f;
+            return true;
+        }
+
+        bool OccupyCover(CoverPoint point)
+        {
+            ReleaseCover();
+            CoverPoints.Reserve(point, self);
+            cover = point;
+            coverReturns = 0;
+            if (!self.MoveTo(point.Position))
+            {
+                GiveUpCover();
+                return false;
+            }
+            StartCoverMove(point.Position);
+            return true;
+        }
+
+        Unit NearestVisibleEnemy(out float distance)
+        {
+            Unit nearest = null;
+            float best = 150f * 150f;
+            foreach (Unit u in Unit.All)
+            {
+                if (!self.IsEnemyOf(u) || !u.IsAlive || !u.Definition.HasWeapon || u.IsDrone) continue;
+                float d = (u.transform.position - transform.position).sqrMagnitude;
+                if (d >= best) continue;
+                if (!VisibilitySystem.IsVisibleTo(self.OwnerId, u)) continue;
+                best = d;
+                nearest = u;
+            }
+            distance = nearest != null ? Mathf.Sqrt(best) : float.MaxValue;
+            return nearest;
+        }
+
+        int CountVisibleEnemies(float radius)
+        {
+            int n = 0;
+            float r2 = radius * radius;
+            foreach (Unit u in Unit.All)
+            {
+                if (!self.IsEnemyOf(u) || !u.IsAlive || !u.Definition.HasWeapon || u.IsDrone) continue;
+                if ((u.transform.position - transform.position).sqrMagnitude > r2) continue;
+                if (!VisibilitySystem.IsVisibleTo(self.OwnerId, u)) continue;
+                // Техника стоит нескольких бойцов.
+                n += u.Definition.isVehicle ? 3 : 1;
+            }
+            return n;
+        }
+
+        int CountFriends(float radius)
+        {
+            int n = 0;
+            float r2 = radius * radius;
+            foreach (Unit u in Unit.All)
+            {
+                if (u == self || u.OwnerId != self.OwnerId || !u.IsAlive || !u.Definition.HasWeapon || u.IsStructure) continue;
+                if ((u.transform.position - transform.position).sqrMagnitude > r2) continue;
+                n += u.Definition.isVehicle ? 3 : 1;
+            }
+            return n;
         }
 
         // ---------- Стойка ----------
@@ -362,6 +568,9 @@ namespace LineOfFire.Units
                     break;
                 case Activity.Dodging:
                     want = Stance.Stand; // из-под машины — бегом
+                    break;
+                case Activity.MovingToCover when retreating:
+                    want = Stance.Stand; // отходит бегом
                     break;
                 case Activity.MovingByOrder:
                 case Activity.MovingToCover:

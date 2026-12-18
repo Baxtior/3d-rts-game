@@ -40,6 +40,12 @@ namespace LineOfFire.Units
         public Unit CurrentTarget => currentTarget;
         public Unit ForcedTarget => forcedTarget;
 
+        /// <summary>
+        /// Сближение с целью приказа ведёт мозг бойца (перебежками от укрытия к укрытию),
+        /// а не прямой бег на врага. Включается для пехоты.
+        /// </summary>
+        public bool BrainHandlesApproach { get; set; }
+
         /// <summary>Последний результат броска: для отладки и подсказок в интерфейсе.</summary>
         public float LastHitChance { get; private set; }
 
@@ -210,6 +216,15 @@ namespace LineOfFire.Units
 
         void UpdateAttackOrder(float dt)
         {
+            if (BrainHandlesApproach && !ramming)
+            {
+                if (chasing)
+                {
+                    chasing = false;
+                    self.Stop();
+                }
+                return;
+            }
             if (ramming)
             {
                 // Таран: едем прямо на цель, даже если уже можем стрелять.
