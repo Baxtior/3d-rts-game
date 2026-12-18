@@ -133,8 +133,28 @@ namespace LineOfFire.Bootstrap
             ground.transform.SetParent(environment);
             // Plane по умолчанию 10 × 10 м.
             ground.transform.localScale = new Vector3(HalfSize / 5f, 1f, HalfSize / 5f);
-            Paint(ground, GroundColor);
+            Material textured = GroundMaterial();
+            if (textured != null) ground.GetComponent<Renderer>().sharedMaterial = textured;
+            else Paint(ground, GroundColor);
             return ground;
+        }
+
+        /// <summary>
+        /// Текстура земли "Rocky Trail 02" (Poly Haven, CC0) из Resources/Textures/Ground
+        /// с шейдером без видимых повторов. Нет текстуры или шейдера — земля однотонная.
+        /// </summary>
+        static Material GroundMaterial()
+        {
+            Shader shader = Resources.Load<Shader>("Shaders/Ground");
+            Texture2D albedo = Resources.Load<Texture2D>("Textures/Ground/Ground_Albedo");
+            if (shader == null || albedo == null || !shader.isSupported) return null;
+            var mat = new Material(shader) { name = "Ground" };
+            mat.SetTexture("_MainTex", albedo);
+            Texture2D normal = Resources.Load<Texture2D>("Textures/Ground/Ground_Normal");
+            if (normal != null) mat.SetTexture("_BumpMap", normal);
+            Texture2D arm = Resources.Load<Texture2D>("Textures/Ground/Ground_ARM");
+            if (arm != null) mat.SetTexture("_ARM", arm);
+            return mat;
         }
 
         void BuildRoads()
