@@ -107,6 +107,18 @@ namespace LineOfFire.Units
 
         public Activity CurrentActivity => activity;
         public bool InCover => activity == Activity.InCover;
+        /// <summary>Перебегает к следующему укрытию при сближении с целью.</summary>
+        public bool IsBounding => bounding && (activity == Activity.MovingToCover || activity == Activity.MovingByOrder);
+        /// <summary>Лежит в укрытии и прикрывает огнём перебегающих товарищей.</summary>
+        public bool IsOverwatching
+        {
+            get
+            {
+                if (activity != Activity.InCover) return false;
+                Squad squad = Squad.Of(self);
+                return squad != null && squad.AnyBounding(self);
+            }
+        }
         public CoverPoint Cover => cover;
         public Unit Patient => patient;
         public float TreatProgress => activity == Activity.Treating ? 1f - treatTimer / TreatSeconds : 0f;
@@ -296,6 +308,7 @@ namespace LineOfFire.Units
                 case Activity.MovingByOrder:
                     if (self.HasArrived)
                     {
+                        bounding = false;
                         activity = Activity.Idle;
                         TrySeekCover(orderDestination, OrderCoverRadius);
                     }
@@ -450,6 +463,9 @@ namespace LineOfFire.Units
         bool UpdateBounding(Unit target)
         {
             if (boundWait > 0f) return false;
+            // Перебежки по очереди: пока бежит другая огневая группа, эта прикрывает.
+            Squad squad = Squad.Of(self);
+            if (squad != null && squad.OtherTeamBounding(self) && self.Combat.CurrentTarget != target) return false;
             Vector3 pos = transform.position;
             Vector3 tp = target.transform.position;
             Vector3 toward = tp - pos;
@@ -484,6 +500,7 @@ namespace LineOfFire.Units
             orderDestination = pos + toward * step;
             if (!self.MoveTo(orderDestination)) return false;
             activity = Activity.MovingByOrder;
+            bounding = true;
             post = orderDestination;
             boundWait = 1f;
             return true;
@@ -712,8 +729,10 @@ namespace LineOfFire.Units
             Vector3 threat = ThreatPosition();
             Unit mustSee = self.Combat.ForcedTarget;
             CleanBadCover();
+            Squad squad = Squad.Of(self);
+            // Не вплотную к товарищам: одна граната или очередь не должна накрыть двоих.
             CoverPoint best = CoverPoints.FindBest(self, around, radius, threat, mustSee,
-                                                   p => badCover.ContainsKey(p));
+                p => badCover.ContainsKey(p) || (squad != null && squad.IsNearMemberCover(p.Position, self, 2.5f)));
             if (best == null)
             {
                 searchCooldown = FailedSearchCooldown;

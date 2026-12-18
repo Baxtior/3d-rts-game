@@ -158,6 +158,8 @@ namespace LineOfFire.Units
             Unit best = null;
             float bestScore = float.MaxValue;
             float rangeSqr = weapon.range * weapon.range;
+            Squad squad = Squad.Of(self);
+            Unit focus = squad?.CurrentFocus;
 
             foreach (Unit other in Unit.All)
             {
@@ -174,6 +176,8 @@ namespace LineOfFire.Units
                 if (antiArmor) score *= other.IsArmored ? 0.2f : 2f;
                 // Безоружные цели (постройки, грузовики) — только когда больше стрелять не в кого.
                 if (!other.Definition.HasWeapon) score *= 6f;
+                // Отделение сосредотачивает огонь на одной цели.
+                if (focus != null && other == focus) score *= 0.5f;
                 // ПВО в первую очередь сбивает дроны: они наводят огонь и охотятся за техникой.
                 if (other.IsDrone) score *= 0.5f;
                 if (weapon.kamikaze && other.IsStructure) continue;
@@ -301,6 +305,7 @@ namespace LineOfFire.Units
             ShowTracer(from, to);
             Fired?.Invoke(self, from, to);
 
+            Squad.Of(self)?.ReportTarget(target);
             ApplySuppression(target);
 
             if (hit)
@@ -379,6 +384,8 @@ namespace LineOfFire.Units
                 if (d > splashRadius * splashRadius) continue;
 
                 float amount = weapon.suppression * (u == target ? 1f : 0.4f);
+                // Прикрывающие перебежку товарищей стреляют на подавление.
+                if (self.Brain != null && self.Brain.IsOverwatching) amount *= 1.5f;
                 float cover = CoverObject.GetProtection(u, self.EyePosition);
                 amount *= 1f - cover * 0.9f;
                 u.AddSuppression(amount, self);

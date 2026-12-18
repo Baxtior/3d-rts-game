@@ -346,7 +346,9 @@ namespace LineOfFire.Commands
         {
             if (!Unit.TryGet(command.TargetId, out Unit target) || !target.IsAlive) return;
             if (target.OwnerId == command.PlayerId) return;
-            foreach (var u in ResolveOwnUnits(command.PlayerId, command.UnitIds))
+            var attackers = ResolveOwnUnits(command.PlayerId, command.UnitIds);
+            Squad.Form(attackers);
+            foreach (var u in attackers)
             {
                 if (u.IsStructure || u.Brain == null) continue;
                 u.Brain.OnAttackOrder();
@@ -362,6 +364,8 @@ namespace LineOfFire.Commands
             if (units.Count == 0) return;
             // Приказ двигаться отменяет приказ атаки. Огонь по целям в пути юниты ведут сами.
             foreach (var u in units) u.Combat.ClearOrders();
+            // Пехота, получившая общий приказ, — одно отделение.
+            Squad.Form(units);
 
             // Строй смотрит от центра группы в сторону цели.
             Vector3 centroid = Vector3.zero;
