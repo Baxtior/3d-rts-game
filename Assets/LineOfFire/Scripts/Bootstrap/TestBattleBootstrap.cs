@@ -113,6 +113,8 @@ namespace LineOfFire.Bootstrap
             systems.AddComponent<AlertSystem>().Init(localPlayer, cam.transform.parent.GetComponent<RtsCameraController>());
             if (mode != NetMode.Offline) systems.AddComponent<NetStatusOverlay>();
             new GameObject("FogOfWar").AddComponent<FogOfWarOverlay>().Init(localPlayer, MapHalfSize);
+            // Ничьи самолёты над картой, для атмосферы.
+            new GameObject("AmbientAircraft").AddComponent<AmbientAircraft>().Init(MapHalfSize);
         }
 
         bool battleStarted;
